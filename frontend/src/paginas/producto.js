@@ -5,6 +5,7 @@ import { $, aviso, confirmar, dinero, errorEn, esc, estrellas, fecha, hace, imag
 import { activarTarjetas, chips, tarjetaProducto } from '../js/tarjetas.js';
 import { alternarComparar, enComparar, leerPc, ponerEnPc } from '../js/estado.js';
 import { graficoHistorial } from '../js/grafico.js';
+import { bloqueIncidentes, pedirIncidente } from '../js/incidentes.js';
 
 const sesion = montar('componentes');
 const id = Number(param('id'));
@@ -182,7 +183,11 @@ function bloqueResenas(d) {
 async function iniciar() {
   if (!id) return (location.href = '/componentes.html');
   try {
-    const [d, h] = await Promise.all([api(`/componentes/${id}`), api(`/componentes/${id}/historial`).catch(() => null)]);
+    const [d, h, incidentes] = await Promise.all([
+      api(`/componentes/${id}`),
+      api(`/componentes/${id}/historial`).catch(() => null),
+      api(`/componentes/${id}/incidentes`).catch(() => []),
+    ]);
     await sesion;
     const p = d.producto;
     document.title = `${p.nombreCompleto} · precios en Ecuador · ArmadorPC`;
@@ -199,6 +204,7 @@ async function iniciar() {
         ${d.categoria.queMirar ? `<div class="aviso aviso--info ficha__consejo"><b>Qué mirar en ${esc(d.categoria.nombre.toLowerCase())}:</b> ${esc(d.categoria.queMirar)}</div>` : ''}`],
       ...(analisis ? [['analisis', 'Análisis', `<h2 class="ficha__encabezado">Análisis del procesador</h2>${bloqueAnalisis(analisis)}`]] : []),
       ['resenas', `Reseñas (${d.calificacion.total})`, `<h2 class="ficha__encabezado">Reseñas</h2>${bloqueResenas(d)}`],
+      ['problemas', `Problemas (${incidentes.filter((i) => !i.resuelto).length})`, `<h2 class="ficha__encabezado">Problemas reportados por usuarios</h2>${bloqueIncidentes(incidentes)}`],
       ...(d.similares.length ? [['similares', 'Similares', `<h2 class="ficha__encabezado">Alternativas parecidas</h2><div class="grilla grilla--4" id="similares">${d.similares.map((s) => tarjetaProducto(s)).join('')}</div>`]] : []),
     ];
     $('#nav-ficha').innerHTML = secciones.map(([ancla, texto]) => `<a class="ficha-nav__enlace" href="#${ancla}">${texto}</a>`).join('');
@@ -259,6 +265,9 @@ function conectar(d) {
     }),
   );
   document.querySelector('[data-ingresar]')?.addEventListener('click', irAIngresar);
+  $('#reportar-incidente')?.addEventListener('click', () =>
+    pedirIncidente({ id: p.id, nombre: p.nombre, categoria: d.categoria.codigo }, () => setTimeout(() => location.reload(), 600)),
+  );
   $('#reportar').addEventListener('click', () => {
     if (!usuario()) return irAIngresar();
     const m = modal({

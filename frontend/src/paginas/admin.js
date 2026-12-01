@@ -16,8 +16,9 @@ import roles, { hayCambios } from './admin/roles/controlador.js';
 import revisiones from './admin/revisiones.js';
 import reportes from './admin/reportes.js';
 import reglas from './admin/reglas.js';
+import incidentes from './admin/incidentes.js';
 
-const SECCIONES = { tablero, precios, procesadores, componentes, usuarios, roles, revisiones, reportes, reglas };
+const SECCIONES = { tablero, precios, procesadores, componentes, usuarios, roles, revisiones, reportes, incidentes, reglas };
 
 let usuario = null;
 let actual = null;

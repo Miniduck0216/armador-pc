@@ -8,9 +8,10 @@ import { UsuariosModule } from '../usuarios/usuarios.module';
 import { PreciosModule } from '../precios/precios.module';
 import { ConfiguracionesModule } from '../configuraciones/configuraciones.module';
 import { GuiasModule } from '../guias/guias.module';
+import { IncidentesModule } from '../incidentes/incidentes.module';
 
 @Module({
-  imports: [CategoriasModule, ComponentesModule, ReglasModule, ProcesadoresModule, UsuariosModule, PreciosModule, ConfiguracionesModule, GuiasModule],
+  imports: [CategoriasModule, ComponentesModule, ReglasModule, ProcesadoresModule, UsuariosModule, PreciosModule, ConfiguracionesModule, GuiasModule, IncidentesModule],
   providers: [SemillaService],
 })
 export class SemillaModule {}

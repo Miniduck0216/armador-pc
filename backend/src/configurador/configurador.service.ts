@@ -127,6 +127,7 @@ export class ConfiguradorService {
       const precio = precios.get(c.id);
       resultado.push({
         ...this.pieza(c, precio, false),
+        potenciaW: c.potenciaW, // solo lo usan las fuentes
         destacados: destacados(c),
         ofertas: precio?.ofertas ?? 0,
         compatible: !motivo,

@@ -74,6 +74,12 @@ export class ArmadosController {
     };
   }
 
+  @Get(':id/incidentes')
+  @ApiOperation({ summary: 'Piezas con problemas reportados por usuarios y reemplazos compatibles, de precio y potencia parecidos' })
+  incidentes(@Param('id', ParseIntPipe) id: number, @UsuarioActual() usuario: Usuario) {
+    return this.armados.incidentesDe(id, usuario);
+  }
+
   @Post(':id/flujo')
   @HttpCode(200)
   @ApiOperation({ summary: 'Acción del flujo: { accion: enviar|tomar|aprobar|devolver|rechazar, comentario? }' })

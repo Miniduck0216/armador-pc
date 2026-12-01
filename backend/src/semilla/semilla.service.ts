@@ -15,6 +15,10 @@ import { GuiasService } from '../guias/guias.module';
 import { PROCESADORES } from './datos-procesadores';
 import { CATEGORIAS, COMPONENTES, REGLAS, TIENDAS } from './datos-catalogo';
 import { GUIAS } from './datos-guias';
+import { INCIDENTES, REPORTEROS } from './datos-incidentes';
+import { Incidente } from '../incidentes/incidente.entity';
+import { Usuario } from '../usuarios/usuario.entity';
+import { randomBytes } from 'crypto';
 import { BUSQUEDAS, fotoPara } from './extras';
 import { FOTOS, FOTO_CATEGORIA } from './imagenes';
 
@@ -53,6 +57,8 @@ export class SemillaService implements OnApplicationBootstrap {
     @InjectRepository(Componente) private readonly componentes: Repository<Componente>,
     @InjectRepository(ReglaCompatibilidad) private readonly reglas: Repository<ReglaCompatibilidad>,
     @InjectRepository(Tienda) private readonly tiendas: Repository<Tienda>,
+    @InjectRepository(Incidente) private readonly incidentes: Repository<Incidente>,
+    @InjectRepository(Usuario) private readonly cuentas: Repository<Usuario>,
     @Inject(PROVEEDOR_PRECIOS) private readonly simulador: ProveedorPrecios,
     private readonly procesadores: ProcesadoresService,
     private readonly usuarios: UsuariosService,
@@ -68,6 +74,7 @@ export class SemillaService implements OnApplicationBootstrap {
     if ((await this.categorias.count()) === 0) await this.sembrar();
     await this.asegurarTecnico();
     await this.asegurarTiendas();
+    await this.asegurarIncidentes();
     await this.tarea.aplicarModo();
 
     // Modo real: la primera consulta a las tiendas tarda unos minutos, se hace en segundo plano.
@@ -87,6 +94,20 @@ export class SemillaService implements OnApplicationBootstrap {
   private async asegurarTecnico() {
     if (!(await this.usuarios.existe(TECNICO.correo))) {
       await this.usuarios.crear('Técnico de prueba', TECNICO.correo, TECNICO.contrasena, 'tecnico');
+    }
+  }
+
+  // Incidentes de prueba reportados por usuarios (solo si la tabla está vacía)
+  private async asegurarIncidentes() {
+    if ((await this.incidentes.count()) > 0) return;
+    for (const r of REPORTEROS) {
+      // Cuentas de ejemplo solo para firmar los reportes (contraseña aleatoria, no se usan para ingresar)
+      if (!(await this.usuarios.existe(r.correo))) await this.usuarios.crear(r.nombre, r.correo, randomBytes(12).toString('base64url'));
+    }
+    const pieza = (nombre: string | null) => (nombre ? this.componentes.findOneBy({ nombre }) : null);
+    for (const [correo, componente, tipo, descripcion, recomendado] of INCIDENTES) {
+      const [usuario, c, rec] = await Promise.all([this.cuentas.findOneBy({ correo }), pieza(componente), pieza(recomendado)]);
+      if (usuario && c) await this.incidentes.save(this.incidentes.create({ usuario, componente: c, tipo, descripcion, recomendado: rec }));
     }
   }
 

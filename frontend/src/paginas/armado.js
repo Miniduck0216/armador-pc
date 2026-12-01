@@ -1,11 +1,12 @@
 import { montar } from '../js/layout.js';
-import { api, borrar, enviar, irAIngresar } from '../js/api.js';
+import { actualizar, api, borrar, enviar, irAIngresar } from '../js/api.js';
 import { icono } from '../js/iconos.js';
 import { $, aviso, confirmar, copiar, dinero, errorEn, errorFormulario, esc, fecha, modal, param } from '../js/util.js';
 import { estadoCompatibilidad } from '../js/compatibilidad.js';
 import { guardarPc } from '../js/estado.js';
 import { empezarEdicion } from '../js/edicion.js';
 import { listaPiezas } from '../js/tarjetas.js';
+import { htmlRecomendaciones } from '../js/incidentes.js';
 
 montar('armar');
 
@@ -22,6 +23,9 @@ const botonAccion = (accion) => {
   const a = ACCIONES[accion];
   return `<button class="boton ${a.clase}" data-accion="${accion}">${icono(a.icono, 16)} ${a.boton}</button>`;
 };
+
+// Armado que se está mostrando (lo usan los botones "Cambiar" de las recomendaciones)
+let actual = { id: null, ids: [], recomendaciones: [] };
 
 function historialHtml(historial) {
   if (!historial.length) return '<p class="texto texto--tenue texto--pequeno">Este armado todavía no se envió a revisión.</p>';
@@ -44,6 +48,9 @@ async function iniciar() {
   }
   const { armado: a, resumen: r, diferencia, puede, historial } = d;
   const ids = r.piezas.map((p) => p.id);
+  // Se consulta la tabla de incidentes: piezas con problemas reportados y por cuáles cambiarlas
+  const recomendaciones = await api(`/armados/${a.id}/incidentes`).catch(() => []);
+  actual = { id: a.id, ids, recomendaciones, puedeCambiar: puede.editar };
   document.title = `${a.nombre} · ArmadorPC`;
 
   const acciones = [
@@ -82,7 +89,12 @@ async function iniciar() {
     ? `<div class="variacion variacion--${diferencia < 0 ? 'baja' : 'sube'} resumen-armado__cambio">${diferencia < 0 ? '▼ Bajó' : '▲ Subió'} ${dinero(Math.abs(diferencia))} desde que lo guardaste</div>`
     : '<div class="texto texto--tenue texto--pequeno">Mismo precio que cuando lo guardaste</div>';
   $('#cuerpo').innerHTML = `
-    <div>${listaPiezas(r.piezas)}</div>
+    <div>${listaPiezas(r.piezas)}
+      ${recomendaciones.length ? `<section class="caja caja--pila resumen-armado__incidentes">
+        <h3>Piezas con problemas reportados por otros usuarios</h3>
+        <div class="incidentes"><p class="texto texto--tenue texto--pequeno">Los reemplazos son compatibles con el armado, cuestan parecido y tienen la misma potencia.</p>
+        ${htmlRecomendaciones(recomendaciones, puede.editar)}</div></section>` : ''}
+    </div>
     <aside class="resumen-armado">
       <div class="caja caja--sombra caja--pila">
         <span class="seccion__antetitulo resumen-armado__etiqueta">Precio de hoy</span>
@@ -126,8 +138,47 @@ async function iniciar() {
       aviso(e.message, 'error');
     }
   });
-  document.querySelectorAll('[data-accion]').forEach((b) => b.addEventListener('click', () => pedirAccion(a.id, b.dataset.accion)));
+  document.querySelectorAll('[data-accion]').forEach((b) =>
+    b.addEventListener('click', () => (b.dataset.accion === 'enviar' && recomendaciones.length ? antesDePublicar() : pedirAccion(a.id, b.dataset.accion))),
+  );
 }
+
+// Antes de publicar (enviar a revisión): si hay piezas con incidentes, se muestran
+// las recomendaciones. El usuario puede cambiarlas o enviar igual.
+function antesDePublicar() {
+  const m = modal({
+    titulo: 'Antes de enviar tu armado',
+    ancho: 720,
+    contenido: `<div class="incidentes">
+      <p class="texto texto--tenue">Otros usuarios reportaron problemas con ${actual.recomendaciones.length} pieza(s) de tu armado.</p>
+      ${htmlRecomendaciones(actual.recomendaciones, true)}
+      <div class="incidentes__acciones">
+        <button class="boton boton--secundario" data-cerrar>Revisar después</button>
+        <button class="boton boton--violeta" id="enviar-igual">Enviar sin cambiar</button>
+      </div></div>`,
+  });
+  m.cuerpo.querySelector('#enviar-igual').addEventListener('click', () => {
+    m.cerrar();
+    pedirAccion(actual.id, 'enviar');
+  });
+}
+
+// "Cambiar": reemplaza la pieza reportada por la recomendada y guarda el armado
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-cambiar]');
+  if (!b || !actual.id) return;
+  const piezas = actual.ids.map((id) => (id === Number(b.dataset.cambiar) ? Number(b.dataset.por) : id));
+  b.disabled = true;
+  try {
+    await actualizar(`/armados/${actual.id}/piezas`, { piezas }, 'PUT');
+    document.querySelector('.modal [data-cerrar]')?.click();
+    aviso('Pieza cambiada. Tu armado sigue siendo compatible.');
+    iniciar();
+  } catch (er) {
+    b.disabled = false;
+    aviso(er.message, 'error');
+  }
+});
 
 // Ventana para confirmar una acción del flujo (con comentario o motivo)
 function pedirAccion(id, accion) {

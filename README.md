@@ -96,6 +96,7 @@ Ruta: `/admin.html`. Cada rol ve solo las secciones que tiene permitidas, y el s
 | Roles y permisos | Pestañas *Por rol* y *Por usuario*: contexto de asignación, árbol de permisos por módulo y resumen de cambios pendientes antes de guardar |
 | Revisión de armados | Bandeja del técnico con los armados enviados o en revisión |
 | Reportes | Resolver reportes de datos incorrectos enviados por usuarios |
+| Incidentes | Ver los problemas que reportan los usuarios de cada componente y marcar resueltos los que ya no aplican |
 | Reglas | Ver las reglas de compatibilidad que usa el configurador |
 
 ### Roles y permisos
@@ -187,6 +188,28 @@ Cada animación vive en el bloque que la usa (por ejemplo `bloques/_campana.scss
 
 Las reglas están en la tabla `reglas_compatibilidad`.
 
+## Incidentes: recomendación al publicar (core)
+
+Los usuarios cuentan en la ficha de un componente (pestaña **Problemas**) qué les pasó y, si quieren, por cuál pieza lo cambiarían. Eso se guarda en la tabla `incidentes`:
+
+| Columna | Qué guarda |
+|---------|-----------|
+| `usuarioId` | Quién lo reporta (uno por usuario y componente) |
+| `componenteId` | Componente que tuvo el problema |
+| `tipo` | `falla`, `inestabilidad`, `sobrecalentamiento`, `rendimiento` o `ruido` |
+| `descripcion` | Qué pasó, con sus palabras |
+| `recomendadoId` | Pieza que recomienda en su lugar (misma categoría, opcional) |
+| `resuelto` | El técnico lo marca cuando ya no aplica |
+
+Al **publicar un armado** (Enviar a revisión), `IncidentesService.recomendar()` (`backend/src/incidentes/incidentes.service.ts`):
+
+1. Consulta la tabla con SQL: cuántos reportes abiertos tiene cada pieza (`GROUP BY componenteId`) y qué reemplazos recomiendan los usuarios con sus votos (`GROUP BY componenteId, recomendadoId`).
+2. Para cada pieza reportada pide al configurador las opciones de su categoría, que ya vienen marcadas como compatibles o no con el resto del armado (mismo motor de reglas).
+3. Acepta un reemplazo solo si es **compatible**, tiene stock, no tiene reportes, **cuesta parecido** (hasta 30 % o $30 más) y tiene **la misma potencia** (rinde al menos el 90 %; en fuentes, igual o más vatios).
+4. Ordena primero los que más usuarios recomiendan y luego el de precio más parecido. Lo que recomendaron otros y no encaja se muestra con el motivo.
+
+El usuario puede cambiar la pieza con un clic o enviar sin cambiar. El técnico recibe el aviso con cuántas piezas reportadas lleva el armado y ve las mismas recomendaciones al revisarlo. Las consultas para probar en DB Browser están en `backend/consultas-compatibilidad.sql`.
+
 ## Rutas
 
 | Ruta | Descripción |
@@ -212,6 +235,11 @@ Las reglas están en la tabla `reglas_compatibilidad`.
 | `POST /api/armados/:id/flujo` | Acción del flujo: `enviar`, `tomar`, `aprobar`, `devolver` o `rechazar` |
 | `PUT /api/armados/:id/piezas` | Cambia las piezas (solo en Borrador o Por corregir) |
 | `GET /api/revisiones` | Bandeja del técnico |
+| `GET /api/componentes/:id/incidentes` | Problemas que reportaron los usuarios de un componente |
+| `POST /api/componentes/:id/incidentes` | Reporta un problema: `{ tipo, descripcion, recomendadoId? }` |
+| `GET /api/armados/:id/incidentes` | Piezas reportadas del armado y reemplazos recomendados |
+| `GET /api/admin/incidentes` | Todos los incidentes (panel) |
+| `PATCH /api/admin/incidentes/:id/resolver` | Marca un incidente como resuelto |
 | `GET /api/admin/catalogo/campos` | Categorías, campos técnicos por categoría y zócalos |
 | `GET /api/admin/catalogo?categoria=` | Componentes de una categoría (o todos) |
 | `POST /api/admin/catalogo` | Crea un componente |
@@ -268,6 +296,12 @@ Abrir http://localhost:5173
 | Nuevo componente | Marca y modelo repetidos | `409` Ya existe un componente con esa marca y modelo |
 | Nuevo componente | Categoría Procesador | `400` Los procesadores se gestionan en su propia sección |
 | Eliminar componente | Usado en un armado | `400` No se puede eliminar: está en 1 armado(s) guardado(s) |
+| Reportar problema | Sin sesión | `401` |
+| Reportar problema | Tipo `xx` y descripción `corta` | `400` Elige qué tipo de problema tuviste. Cuenta qué pasó en 10 a 300 caracteres |
+| Reportar problema | Fuente recomendando una tarjeta gráfica | `400` La pieza recomendada debe ser de la misma categoría |
+| Publicar armado | Fuente 500 W1 con 3 reportes | Recomienda Corsair CX650M (2 votos, +$25, 650 W); HX1500i descartada por precio |
+| Publicar armado | Core i5-14600K con 2 reportes | Ninguno cumple: Core Ultra 7 265K no es compatible con la placa LGA1700 y el i7-14700K pasa el precio máximo |
+| Panel de incidentes | Sesión de Usuario | `403` |
 
 ## Despliegue en Render
 

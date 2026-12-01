@@ -50,4 +50,9 @@
   @include movil {
     position: static;
   }
+
+  // Recomendaciones por incidentes, debajo de las piezas (página del armado)
+  &__incidentes {
+    margin-top: 18px;
+  }
 }

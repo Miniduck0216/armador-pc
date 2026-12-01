@@ -5,6 +5,7 @@ import { CategoriasModule } from './categorias/categorias.module';
 import { ComponentesModule } from './componentes/componentes.module';
 import { ReglasModule } from './reglas/reglas.module';
 import { ArmadosModule } from './armados/armados.module';
+import { IncidentesModule } from './incidentes/incidentes.module';
 import { SemillaModule } from './semilla/semilla.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
 import { AuthModule } from './auth/auth.module';
@@ -25,6 +26,7 @@ import { CatalogoAdminController } from './admin/catalogo-admin.controller';
 import { PreciosAdminController } from './admin/precios-admin.controller';
 import { UsuariosAdminController } from './admin/usuarios-admin.controller';
 import { RolesAdminController } from './admin/roles-admin.controller';
+import { IncidentesAdminController } from './admin/incidentes-admin.controller';
 import { InicioController } from './inicio.controller';
 
 @Module({
@@ -52,6 +54,7 @@ import { InicioController } from './inicio.controller';
     GuiasModule,
     HerramientasModule,
     NotificacionesModule,
+    IncidentesModule,
     ArmadosModule,
     SemillaModule,
   ],
@@ -64,6 +67,7 @@ import { InicioController } from './inicio.controller';
     PreciosAdminController,
     UsuariosAdminController,
     RolesAdminController,
+    IncidentesAdminController,
   ],
 })
 export class AppModule implements NestModule {

@@ -1,0 +1,140 @@
+@use '../variables' as *;
+@use '../mixins' as *;
+
+// ---------- Bloque: incidentes ----------
+// Problemas que reportan los usuarios y reemplazos recomendados al publicar un armado.
+// <div class="incidentes">
+//   <article class="incidentes__pieza"> reportes + alternativas + descartadas </article>
+// </div>
+
+.incidentes {
+  display: grid;
+  gap: 14px;
+
+  // Una pieza del armado con reportes
+  &__pieza {
+    @include panel(16px);
+    display: grid;
+    gap: 10px;
+    border-left: 4px solid $color-rojo;
+    @include entrar(0.3s);
+  }
+
+  &__cabeza {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 12px;
+  }
+
+  &__categoria {
+    @extend %antetitulo-mini;
+  }
+
+  &__titulo {
+    margin: 2px 0 0;
+    @include fuente(800, 16px);
+  }
+
+  &__subtitulo {
+    margin: 4px 0 0;
+    @extend %etiqueta-campo;
+  }
+
+  // Lo que contó cada usuario
+  &__reportes,
+  &__lista {
+    @extend %lista-limpia;
+    display: grid;
+    gap: 8px;
+  }
+
+  &__reporte {
+    display: grid;
+    gap: 2px;
+    padding: 10px 12px;
+    border-radius: $radio-chico;
+    background: $color-rojo-claro;
+
+    &--resuelto {
+      background: $color-panel-2;
+      opacity: 0.75;
+    }
+  }
+
+  &__tipo {
+    @include fuente(700, 13px, $fuente-texto);
+    color: $color-rojo-oscuro;
+  }
+
+  &__texto {
+    margin: 0;
+    font-size: 14.5px;
+  }
+
+  &__autor {
+    @extend %texto-secundario;
+  }
+
+  // Reemplazo recomendado: nombre, precio, votos y botón
+  &__alternativa {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid $color-borde;
+    border-radius: $radio-chico;
+
+    @include movil {
+      grid-template-columns: 1fr auto;
+    }
+  }
+
+  &__nombre {
+    display: grid;
+    gap: 2px;
+    font-weight: 700;
+  }
+
+  &__detalle {
+    @extend %texto-secundario;
+    font-weight: 400;
+  }
+
+  &__diferencia {
+    font-weight: 700;
+
+    &--baja {
+      color: $color-verde;
+    }
+
+    &--sube {
+      color: $color-naranja;
+    }
+  }
+
+  &__votos {
+    @extend %pastilla;
+    @include color($color-verde-claro, $color-verde-oscuro);
+
+    &--sistema {
+      @include color($color-violeta-claro, $color-violeta-2);
+    }
+  }
+
+  // Lo que recomendaron otros pero no encaja (con el motivo)
+  &__descartada {
+    font-size: 13.5px;
+    color: $color-tenue;
+    padding-left: 12px;
+    border-left: 2px solid $color-borde;
+  }
+
+  &__acciones {
+    display: flex;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}

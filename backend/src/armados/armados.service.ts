@@ -9,6 +9,7 @@ import { Accion, EDITABLES, ESTADOS, EstadoArmado, PENDIENTES_REVISION, TRANSICI
 import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { Usuario } from '../usuarios/usuario.entity';
 import { ConfiguradorService } from '../configurador/configurador.service';
+import { IncidentesService } from '../incidentes/incidentes.service';
 
 @Injectable()
 export class ArmadosService {
@@ -17,6 +18,7 @@ export class ArmadosService {
     @InjectRepository(HistorialArmado) private readonly historial: Repository<HistorialArmado>,
     private readonly configurador: ConfiguradorService,
     private readonly notificaciones: NotificacionesService,
+    private readonly incidentes: IncidentesService,
   ) {}
 
   async crear(usuario: Usuario, nombre: string, ids: number[]) {
@@ -102,6 +104,12 @@ export class ArmadosService {
     await this.repo.delete(id);
   }
 
+  // Piezas del armado con problemas reportados por usuarios y por cuáles cambiarlas
+  async incidentesDe(id: number, usuario: Usuario) {
+    const armado = await this.propio(id, usuario);
+    return this.incidentes.recomendar(armado.componentes.map((c) => c.id));
+  }
+
   // ---------- Flujo de revisión ----------
 
   historialDe(armadoId: number) {
@@ -152,7 +160,10 @@ export class ArmadosService {
     // Notificaciones en la campana
     const enlace = `/armado.html?id=${armado.id}`;
     if (accion === 'enviar') {
-      await this.notificaciones.avisarAPermiso('armados.revisar', `Nuevo armado para revisar: "${armado.nombre}"`, enlace, usuario.id);
+      // Al publicar se consulta la tabla de incidentes: el técnico sabe si lleva piezas reportadas
+      const reportadas = (await this.incidentes.recomendar(armado.componentes.map((c) => c.id))).length;
+      const nota = reportadas ? ` (${reportadas} pieza(s) con problemas reportados)` : '';
+      await this.notificaciones.avisarAPermiso('armados.revisar', `Nuevo armado para revisar: "${armado.nombre}"${nota}`, enlace, usuario.id);
     } else if (armado.usuario) {
       const mensajes: Record<string, string> = {
         tomar: `Tu armado "${armado.nombre}" está en revisión`,
