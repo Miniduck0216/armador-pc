@@ -84,10 +84,11 @@ export class IncidentesService {
   //    y por cuáles las recomiendan cambiar los usuarios (votos).
   // 2. Para cada pieza reportada pide al configurador las opciones de su categoría;
   //    el configurador ya marca cuáles son compatibles con el resto del armado.
-  // 3. Acepta un reemplazo solo si: es compatible, tiene stock, no tiene reportes,
-  //    cuesta parecido y tiene la misma potencia.
-  // 4. Ordena: primero las que más usuarios recomiendan, luego la de precio más parecido.
-  //    Las recomendadas por usuarios que no pasan el filtro se muestran con el motivo.
+  // 3. Descarta las que no se pueden usar: incompatibles, agotadas o con reportes.
+  // 4. Prefiere las que cuestan parecido y tienen la misma potencia; si no hay
+  //    suficientes, completa con las compatibles más cercanas y avisa en qué se salen.
+  // 5. Ordena: primero las que más usuarios recomiendan.
+  //    Las recomendadas por usuarios que no se pueden usar se muestran con el motivo.
   async recomendar(ids: number[]) {
     const piezas = await this.configurador.cargarPiezas(ids);
     const reportes = new Map<number, number>(
@@ -109,19 +110,33 @@ export class IncidentesService {
       const actual = opciones.find((o) => o.id === pieza.id);
       const precioMaximo = Math.round((actual.precio + Math.max(actual.precio * MARGEN_PRECIO, MARGEN_MINIMO)) * 100) / 100;
 
-      const alternativas = [];
+      // Tres grupos: las que cumplen todo, las compatibles que se salen un poco del rango
+      // de precio o potencia (se avisa en qué), y las recomendadas que no se pueden usar.
+      const cumplen = [];
+      const cercanas = [];
       const descartadas = [];
       for (const o of opciones.filter((x) => x.id !== pieza.id)) {
-        const motivo = this.motivoDescarte(pieza, o, reportes, precioMaximo);
-        if (!motivo) alternativas.push({ ...this.resumenOpcion(o, actual.precio), votos: votos.get(o.id) ?? 0 });
-        else if (votos.has(o.id)) descartadas.push({ nombre: o.nombre, votos: votos.get(o.id), motivo });
+        const conVotos = { ...this.resumenOpcion(o, actual.precio), votos: votos.get(o.id) ?? 0 };
+        const bloqueo = this.bloqueo(o, reportes);
+        if (bloqueo) {
+          if (votos.has(o.id)) descartadas.push({ ...conVotos, motivo: bloqueo });
+          continue;
+        }
+        const ajuste = this.ajuste(pieza, o, precioMaximo);
+        if (ajuste) cercanas.push({ ...conVotos, ajuste });
+        else cumplen.push({ ...conVotos, ajuste: null });
       }
-      alternativas.sort(
-        (a, b) => b.votos - a.votos || Math.abs(a.diferencia) - Math.abs(b.diferencia) || b.puntaje - a.puntaje,
-      );
+      // Cumplen todo: primero las más votadas y luego la de precio más parecido
+      cumplen.sort((a, b) => b.votos - a.votos || Math.abs(a.diferencia) - Math.abs(b.diferencia) || b.puntaje - a.puntaje);
+      // Cercanas: primero las más votadas y luego la de potencia más parecida
+      const distancia = (x: any) =>
+        pieza.categoria.codigo === 'FUENTE' ? Math.abs((x.potenciaW ?? 0) - (pieza.potenciaW ?? 0)) : Math.abs(x.puntaje - pieza.puntajeRendimiento);
+      cercanas.sort((a, b) => b.votos - a.votos || distancia(a) - distancia(b) || Math.abs(a.diferencia) - Math.abs(b.diferencia));
+      // Siempre se ofrecen piezas para cambiar: si no alcanzan las que cumplen todo, se completan con las cercanas
+      const alternativas = [...cumplen, ...cercanas].slice(0, MAXIMO_SUGERENCIAS);
 
       resultado.push({
-        pieza: { id: pieza.id, nombre: pieza.nombre, marca: pieza.marca, categoria: pieza.categoria.nombre, precio: actual.precio, imagen: actual.imagen },
+        pieza: { id: pieza.id, nombre: pieza.nombre, marca: pieza.marca, categoria: pieza.categoria.nombre, precio: actual.precio, imagen: actual.imagen, puntaje: actual.puntaje, potenciaW: pieza.potenciaW },
         reportes: reportes.get(pieza.id),
         incidentes: incidentes.filter((i) => i.componente.id === pieza.id).map((i) => this.vista(i)),
         precioMaximo,
@@ -132,15 +147,20 @@ export class IncidentesService {
     return resultado;
   }
 
-  // Devuelve por qué una opción NO sirve como reemplazo (o null si sirve)
-  private motivoDescarte(actual: Componente, o: any, reportes: Map<number, number>, precioMaximo: number): string | null {
+  // Impide usar la pieza: no encaja en el armado, está agotada o también tiene reportes
+  private bloqueo(o: any, reportes: Map<number, number>): string | null {
     if (!o.compatible) return `No es compatible con tu armado: ${o.motivo}`;
     // Sin ofertas se usa el precio de referencia (igual que el configurador); con ofertas, debe haber stock
-    if (o.tieneOfertas && !o.enStock) return 'Está agotado en todas las tiendas';
+    if (o.tieneOfertas && !o.enStock) return 'Está agotada en todas las tiendas';
     if (reportes.has(o.id)) return 'También tiene problemas reportados';
-    if (o.precio > precioMaximo) return `Cuesta $${o.precio.toFixed(2)}, más que el máximo de $${precioMaximo.toFixed(2)}`;
+    return null;
+  }
+
+  // La pieza sirve, pero se sale del rango de precio o de potencia: se avisa en qué
+  private ajuste(actual: Componente, o: any, precioMaximo: number): string | null {
+    if (o.precio > precioMaximo) return `Cuesta más que el máximo sugerido (${'$' + precioMaximo.toFixed(2)})`;
     if (actual.categoria.codigo === 'FUENTE') {
-      if ((o.potenciaW ?? 0) < (actual.potenciaW ?? 0)) return `Entrega ${o.potenciaW} W, menos que los ${actual.potenciaW} W de tu fuente`;
+      if ((o.potenciaW ?? 0) < (actual.potenciaW ?? 0)) return `Entrega menos vatios (${o.potenciaW} W frente a ${actual.potenciaW} W)`;
     } else if (o.puntaje < actual.puntajeRendimiento * TOLERANCIA_RENDIMIENTO) {
       return `Rinde menos (${o.puntaje}/100 frente a ${actual.puntajeRendimiento}/100)`;
     }

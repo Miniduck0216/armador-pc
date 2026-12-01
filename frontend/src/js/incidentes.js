@@ -2,7 +2,7 @@
 // los reemplazos que el sistema recomienda al publicar un armado.
 import { api, enviar, irAIngresar } from './api.js';
 import { icono } from './iconos.js';
-import { aviso, dinero, errorFormulario, esc, fecha, modal } from './util.js';
+import { aviso, dinero, errorFormulario, esc, fecha, imagen, modal } from './util.js';
 import { usuario } from './layout.js';
 
 // Mismos tipos que el backend (incidente.entity.ts)
@@ -76,34 +76,50 @@ export async function pedirIncidente(componente, alTerminar) {
 const diferencia = (d) =>
   d === 0 ? 'mismo precio' : `<span class="incidentes__diferencia incidentes__diferencia--${d < 0 ? 'baja' : 'sube'}">${d < 0 ? '−' : '+'}${dinero(Math.abs(d))}</span>`;
 
-// Una pieza reportada: sus reportes, los reemplazos que sirven y los que no
+// Dato de potencia: vatios para las fuentes, puntaje de rendimiento para el resto
+const potencia = (x) => (x.potenciaW ? `${x.potenciaW} W` : x.puntaje ? `Rendimiento ${x.puntaje}/100` : '');
+
+// Tarjeta de una pieza para cambiar: foto, precio, potencia, votos y botón
+function tarjetaOpcion(a, idActual, puedeCambiar) {
+  const etiqueta = a.votos
+    ? `<span class="incidentes__votos">${a.votos} usuario(s) la recomiendan</span>`
+    : '<span class="incidentes__votos incidentes__votos--sistema">Sugerida por el sistema</span>';
+  return `<li class="incidentes__opcion ${a.motivo ? 'incidentes__opcion--descartada' : ''}">
+    <a class="incidentes__foto-enlace" href="/producto.html?id=${a.id}" target="_blank">${imagen(a.imagen, a.nombre, 'incidentes__foto')}</a>
+    <a class="incidentes__nombre" href="/producto.html?id=${a.id}" target="_blank">${esc(a.nombre)}</a>
+    <span class="incidentes__precio">${dinero(a.precio)} <small>${diferencia(a.diferencia)}</small></span>
+    <span class="incidentes__detalle">${potencia(a)}</span>
+    ${etiqueta}
+    ${a.motivo ? `<span class="incidentes__nota incidentes__nota--bloqueo">${esc(a.motivo)}</span>` : ''}
+    ${a.ajuste ? `<span class="incidentes__nota">${esc(a.ajuste)}</span>` : ''}
+    ${!a.motivo && puedeCambiar ? `<button class="boton boton--pequeno boton--violeta incidentes__cambiar" data-cambiar="${idActual}" data-por="${a.id}">${icono('actualizar', 14)} Cambiar</button>` : ''}
+  </li>`;
+}
+
+// Una pieza reportada: qué dijeron los usuarios y las piezas por las que se puede cambiar
 function piezaReportada(r, puedeCambiar) {
-  const alternativas = r.alternativas.length
-    ? `<ul class="incidentes__lista">${r.alternativas
-        .map(
-          (a) => `<li class="incidentes__alternativa">
-            <div class="incidentes__nombre"><a href="/producto.html?id=${a.id}" target="_blank">${esc(a.nombre)}</a>
-              <span class="incidentes__detalle">${dinero(a.precio)} · ${diferencia(a.diferencia)}${a.potenciaW ? ` · ${a.potenciaW} W` : a.puntaje ? ` · rendimiento ${a.puntaje}/100` : ''}</span></div>
-            ${a.votos ? `<span class="incidentes__votos">${a.votos} usuario(s) lo recomiendan</span>` : '<span class="incidentes__votos incidentes__votos--sistema">Sugerido por el sistema</span>'}
-            ${puedeCambiar ? `<button class="boton boton--pequeno boton--violeta" data-cambiar="${r.pieza.id}" data-por="${a.id}">Cambiar</button>` : ''}
-          </li>`,
-        )
-        .join('')}</ul>`
-    : '<p class="texto texto--pequeno texto--tenue">Ninguna pieza cumple las condiciones: compatible con tu armado, con stock, sin reportes, hasta ' + dinero(r.precioMaximo) + ' y de la misma potencia.</p>';
+  const p = r.pieza;
+  const opciones = r.alternativas.length
+    ? `<ul class="incidentes__opciones">${r.alternativas.map((a) => tarjetaOpcion(a, p.id, puedeCambiar)).join('')}</ul>`
+    : '<p class="texto texto--pequeno texto--tenue">No hay otra pieza compatible con tu armado, con stock y sin reportes.</p>';
   const descartadas = r.descartadas.length
-    ? `<ul class="incidentes__lista">${r.descartadas
-        .map((d) => `<li class="incidentes__descartada"><b>${esc(d.nombre)}</b> (${d.votos} voto/s) no sirve: ${esc(d.motivo)}</li>`)
-        .join('')}</ul>`
+    ? `<h5 class="incidentes__subtitulo">Recomendadas por otros usuarios, pero no encajan en tu armado</h5>
+       <ul class="incidentes__opciones">${r.descartadas.map((d) => tarjetaOpcion(d, p.id, false)).join('')}</ul>`
     : '';
   return `<article class="incidentes__pieza">
     <header class="incidentes__cabeza">
-      <div><span class="incidentes__categoria">${esc(r.pieza.categoria)}</span><h4 class="incidentes__titulo">${esc(r.pieza.marca)} ${esc(r.pieza.nombre)}</h4></div>
+      ${imagen(p.imagen, p.nombre, 'incidentes__foto incidentes__foto--actual')}
+      <div class="incidentes__actual">
+        <span class="incidentes__categoria">${esc(p.categoria)} · tu pieza actual</span>
+        <h4 class="incidentes__titulo">${esc(p.marca)} ${esc(p.nombre)}</h4>
+        <span class="incidentes__detalle">${[dinero(p.precio), potencia(p)].filter(Boolean).join(' · ')}</span>
+      </div>
       <span class="insignia insignia--roja">${r.reportes} reporte(s)</span>
     </header>
     <ul class="incidentes__reportes">${r.incidentes.map(reporte).join('')}</ul>
-    <h5 class="incidentes__subtitulo">Te recomendamos cambiarla por</h5>
-    ${alternativas}
-    ${descartadas ? `<h5 class="incidentes__subtitulo">Lo que recomendaron otros y no encaja en tu armado</h5>${descartadas}` : ''}
+    <h5 class="incidentes__subtitulo">Cámbiala por una de estas piezas</h5>
+    ${opciones}
+    ${descartadas}
   </article>`;
 }
 

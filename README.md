@@ -205,10 +205,10 @@ Al **publicar un armado** (Enviar a revisión), `IncidentesService.recomendar()`
 
 1. Consulta la tabla con SQL: cuántos reportes abiertos tiene cada pieza (`GROUP BY componenteId`) y qué reemplazos recomiendan los usuarios con sus votos (`GROUP BY componenteId, recomendadoId`).
 2. Para cada pieza reportada pide al configurador las opciones de su categoría, que ya vienen marcadas como compatibles o no con el resto del armado (mismo motor de reglas).
-3. Acepta un reemplazo solo si es **compatible**, tiene stock, no tiene reportes, **cuesta parecido** (hasta 30 % o $30 más) y tiene **la misma potencia** (rinde al menos el 90 %; en fuentes, igual o más vatios).
+3. Descarta las que no se pueden usar (incompatibles, agotadas o con reportes). Prefiere las que **cuestan parecido** (hasta 30 % o $30 más) y tienen **la misma potencia** (rinden al menos el 90 %; en fuentes, igual o más vatios). Si no alcanzan, completa hasta 3 con las compatibles más cercanas y la tarjeta avisa en qué se salen del rango.
 4. Ordena primero los que más usuarios recomiendan y luego el de precio más parecido. Lo que recomendaron otros y no encaja se muestra con el motivo.
 
-El usuario puede cambiar la pieza con un clic o enviar sin cambiar. El técnico recibe el aviso con cuántas piezas reportadas lleva el armado y ve las mismas recomendaciones al revisarlo. Las consultas para probar en DB Browser están en `backend/consultas-compatibilidad.sql`.
+Cada sugerencia es una tarjeta con foto, precio, diferencia, potencia y el botón **Cambiar**, que reemplaza la pieza en el armado (sigue siendo compatible). También puede enviar sin cambiar. El técnico recibe el aviso con cuántas piezas reportadas lleva el armado y ve las mismas recomendaciones al revisarlo. Las consultas para probar en DB Browser están en `backend/consultas-compatibilidad.sql`.
 
 ## Rutas
 
@@ -300,7 +300,7 @@ Abrir http://localhost:5173
 | Reportar problema | Tipo `xx` y descripción `corta` | `400` Elige qué tipo de problema tuviste. Cuenta qué pasó en 10 a 300 caracteres |
 | Reportar problema | Fuente recomendando una tarjeta gráfica | `400` La pieza recomendada debe ser de la misma categoría |
 | Publicar armado | Fuente 500 W1 con 3 reportes | Recomienda Corsair CX650M (2 votos, +$25, 650 W); HX1500i descartada por precio |
-| Publicar armado | Core i5-14600K con 2 reportes | Ninguno cumple: Core Ultra 7 265K no es compatible con la placa LGA1700 y el i7-14700K pasa el precio máximo |
+| Publicar armado | Core i5-14600K con 2 reportes | Ofrece i7-14700K (votado, avisa que pasa el precio), i5-14400F y i5-13400F (avisan que rinden menos); Core Ultra 7 265K se muestra sin botón por no ser compatible con la placa LGA1700 |
 | Panel de incidentes | Sesión de Usuario | `403` |
 
 ## Despliegue en Render

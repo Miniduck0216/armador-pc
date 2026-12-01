@@ -92,7 +92,7 @@ async function iniciar() {
     <div>${listaPiezas(r.piezas)}
       ${recomendaciones.length ? `<section class="caja caja--pila resumen-armado__incidentes">
         <h3>Piezas con problemas reportados por otros usuarios</h3>
-        <div class="incidentes"><p class="texto texto--tenue texto--pequeno">Los reemplazos son compatibles con el armado, cuestan parecido y tienen la misma potencia.</p>
+        <div class="incidentes"><p class="texto texto--tenue texto--pequeno">Todas las piezas sugeridas son compatibles con el armado. Si alguna se sale del rango de precio o de potencia, la tarjeta lo indica.</p>
         ${htmlRecomendaciones(recomendaciones, puede.editar)}</div></section>` : ''}
     </div>
     <aside class="resumen-armado">
