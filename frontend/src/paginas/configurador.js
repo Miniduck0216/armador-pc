@@ -168,10 +168,12 @@ async function actualizar() {
       ids.length ? enviar('/configurador/resumen', { piezas: ids, uso }) : null,
       api(`/configurador/recomendaciones${consulta({ piezas: ids.join(',') })}`).catch(() => []),
     ]);
-    // Si alguna pieza guardada ya no existe, se quita del navegador
+    // El servidor devuelve lo que de verdad quedó (una pieza por categoría y que
+    // exista); si el navegador tenía datos viejos, se corrigen aquí
     if (resumen) {
       const validas = Object.fromEntries(resumen.piezas.map((p) => [p.categoria, p.id]));
-      if (Object.keys(validas).length !== ids.length) guardarPc(validas);
+      const igual = (a) => JSON.stringify(Object.entries(a).sort());
+      if (igual(validas) !== igual(leerPc())) guardarPc(validas);
     }
   } catch (e) {
     aviso(e.message, 'error');
@@ -343,6 +345,10 @@ $('#vaciar').addEventListener('click', async () => {
 
 async function iniciar() {
   categorias = await api('/categorias').catch(() => []);
+  // Quita del navegador categorías que ya no existen (versiones anteriores)
+  const pc = leerPc();
+  const limpio = Object.fromEntries(Object.entries(pc).filter(([codigo]) => categorias.some((c) => c.codigo === codigo)));
+  if (categorias.length && Object.keys(limpio).length !== Object.keys(pc).length) guardarPc(limpio);
   // ?piezas=1,2,3 reemplaza el armado actual
   const piezas = param('piezas');
   if (piezas) {

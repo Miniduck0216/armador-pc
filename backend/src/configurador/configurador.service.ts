@@ -45,19 +45,27 @@ export class ConfiguradorService {
     return [...new Set(lista.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 20);
   }
 
-  async cargarPiezas(ids: number[]): Promise<Componente[]> {
+  // estricto (al guardar un armado): dos piezas de la misma categoría es un error.
+  // Al consultar se tolera y se queda la última de cada categoría, para que un
+  // navegador con datos viejos no deje el configurador vacío.
+  async cargarPiezas(ids: number[], estricto = true): Promise<Componente[]> {
     if (!ids.length) return [];
     const piezas = await this.componentes.buscarPorIds(ids);
-    const codigos = piezas.map((p) => p.categoria.codigo);
-    if (new Set(codigos).size !== codigos.length) {
-      throw new BadRequestException('Solo puedes elegir una pieza por categoría');
+    const porCategoria = new Map<string, Componente>();
+    for (const id of ids) {
+      const p = piezas.find((x) => x.id === id);
+      if (!p) continue;
+      if (porCategoria.has(p.categoria.codigo) && estricto) {
+        throw new BadRequestException('Solo puedes elegir una pieza por categoría');
+      }
+      porCategoria.set(p.categoria.codigo, p);
     }
-    return piezas.sort((a, b) => a.categoria.orden - b.categoria.orden);
+    return [...porCategoria.values()].sort((a, b) => a.categoria.orden - b.categoria.orden);
   }
 
   // Todo lo que el configurador necesita saber de una selección de piezas
   async resumen(ids: number[], uso: Uso = 'juegos') {
-    const piezas = await this.cargarPiezas(ids);
+    const piezas = await this.cargarPiezas(ids, false);
     const elegidos = piezas.map((p) => p.id);
     const [precios, categorias, compat, choques] = await Promise.all([
       this.precios.mejoresPrecios(elegidos),
@@ -130,7 +138,7 @@ export class ConfiguradorService {
   async opciones(codigo: string, ids: number[], buscar = '', orden = 'recomendado') {
     const [candidatos, seleccion, reglas] = await Promise.all([
       this.componentes.listar(codigo),
-      this.cargarPiezas(ids),
+      this.cargarPiezas(ids, false),
       this.reglas.listarActivas(),
     ]);
     const otras = seleccion.filter((s) => s.categoria.codigo !== codigo).map((s) => s.id);
@@ -188,7 +196,7 @@ export class ConfiguradorService {
 
   // Mejor pieza para cada categoría que falta, según lo que ya está elegido
   async recomendaciones(ids: number[]) {
-    const [categorias, seleccion] = await Promise.all([this.categorias.listar(), this.cargarPiezas(ids)]);
+    const [categorias, seleccion] = await Promise.all([this.categorias.listar(), this.cargarPiezas(ids, false)]);
     const elegidas = new Set(seleccion.map((p) => p.categoria.codigo));
     const faltan = categorias.filter((c) => c.grupo !== 'periferico' && !elegidas.has(c.codigo));
     const resultado = [];
