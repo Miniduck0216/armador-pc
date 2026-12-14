@@ -13,6 +13,7 @@ export class Armado {
   @CreateDateColumn()
   fechaCreacion: Date;
 
+  // Totales del momento en que se guardó (sirven para ver si el precio cambió)
   @Column('real', { default: 0 })
   precioTotal: number;
 
@@ -24,25 +25,6 @@ export class Armado {
 
   @Column({ default: false })
   esCompatible: boolean;
-
-  // Enlace público para compartir (null = no compartido)
-  @Column({ type: 'varchar', nullable: true, unique: true })
-  tokenPublico: string | null;
-
-  // Estado dentro del flujo de revisión (ver flujo-armado.ts)
-  @Column({ default: 'borrador' })
-  estado: string;
-
-  // Último motivo dado por el técnico al devolver o rechazar
-  @Column({ type: 'varchar', nullable: true })
-  motivo: string | null;
-
-  // Técnico que tomó la revisión
-  @ManyToOne(() => Usuario, { eager: true, nullable: true, onDelete: 'SET NULL' })
-  revisor: Usuario | null;
-
-  @Column({ type: 'datetime', nullable: true })
-  fechaEstado: Date | null;
 
   // Dueño del armado: cada usuario solo ve los suyos
   @ManyToOne(() => Usuario, { onDelete: 'CASCADE', eager: true })

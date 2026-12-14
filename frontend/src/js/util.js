@@ -68,16 +68,6 @@ export function insigniaGama(gama) {
   return `<span class="insignia ${color ? `insignia--${color}` : ''}">${esc(gama)}</span>`;
 }
 
-export function variacion(v) {
-  if (v === null || v === undefined || Math.abs(v) < 0.5) return '';
-  return `<span class="variacion variacion--${v < 0 ? 'baja' : 'sube'}">${v < 0 ? '▼' : '▲'} ${Math.abs(v).toFixed(1)}%</span>`;
-}
-
-export function estrellas(promedio) {
-  const llenas = Math.round(Number(promedio) || 0);
-  return `<span class="estrellas" aria-label="${promedio} de 5">${'★'.repeat(llenas)}<span class="estrellas__vacias">${'★'.repeat(5 - llenas)}</span></span>`;
-}
-
 export function cargando(el, filas = 3, alto = 120) {
   el.innerHTML = Array.from({ length: filas }, () => `<div class="esqueleto" style="height:${alto}px"></div>`).join('');
 }

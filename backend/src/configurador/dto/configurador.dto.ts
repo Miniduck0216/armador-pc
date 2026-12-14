@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString } from 'class-validator';
 
 export class ResumenDto {
   @ApiProperty({ example: [1, 7, 20], description: 'Ids de las piezas elegidas (una por categoría)' })
@@ -25,21 +25,7 @@ export class OpcionesDto {
   @IsOptional() @IsString()
   buscar?: string;
 
-  @ApiPropertyOptional({ enum: ['precio', 'precio_desc', 'rendimiento', 'nombre'], default: 'precio' })
-  @IsOptional() @IsIn(['precio', 'precio_desc', 'rendimiento', 'nombre'])
+  @ApiPropertyOptional({ enum: ['recomendado', 'precio', 'precio_desc', 'rendimiento', 'nombre'], default: 'recomendado' })
+  @IsOptional() @IsIn(['recomendado', 'precio', 'precio_desc', 'rendimiento', 'nombre'])
   orden?: string;
-}
-
-export class SugerirDto {
-  @ApiPropertyOptional({ description: 'Arma un equipo sin tarjeta gráfica (procesador con gráficos integrados)' })
-  @IsOptional() @Transform(({ value }) => value === true || value === 'true' || value === 'si')
-  sinGrafica?: boolean;
-
-  @ApiProperty({ example: 1200, description: 'Presupuesto en dólares' })
-  @Type(() => Number) @IsInt() @Min(100) @Max(20000)
-  presupuesto: number;
-
-  @ApiPropertyOptional({ enum: ['juegos', 'trabajo'], default: 'juegos' })
-  @IsOptional() @IsIn(['juegos', 'trabajo'])
-  uso?: 'juegos' | 'trabajo';
 }

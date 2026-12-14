@@ -3,8 +3,8 @@ import { ApiOperation } from '@nestjs/swagger';
 import { IncidentesService } from '../incidentes/incidentes.service';
 import { ZonaAdmin } from './zona-admin';
 
-// Panel: incidentes que reportan los usuarios (los revisa quien gestiona los reportes)
-@ZonaAdmin('Incidentes', 'reportes.gestionar')
+// Panel: incidentes que reportan los usuarios (los revisa el administrador)
+@ZonaAdmin('Incidentes')
 export class IncidentesAdminController {
   constructor(private readonly incidentes: IncidentesService) {}
 

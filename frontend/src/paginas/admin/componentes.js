@@ -1,4 +1,4 @@
-// Sección "Componentes": CRUD de todas las categorías salvo procesadores.
+// Sección "Componentes": CRUD de todas las categorías.
 // La categoría es una llave foránea (desplegable) y, al cambiarla, el formulario muestra
 // solo los datos técnicos que esa categoría usa en las reglas de compatibilidad.
 import { actualizar, api, borrar, enviar } from '../../js/api.js';
@@ -91,7 +91,6 @@ async function formulario(c, recargar) {
 export default {
   titulo: 'Componentes',
   icono: 'pc',
-  permiso: 'componentes.gestionar',
 
   async html() {
     const { categorias, campos } = await cargarCatalogo();
@@ -115,7 +114,7 @@ export default {
         </select>
         <button class="boton boton--violeta" data-nuevo>${icono('mas', 16)} Nuevo componente</button>
       </div>
-      <p class="texto texto--tenue texto--pequeno panel__bloque">${lista.length} componente(s). Los procesadores están en su propia sección.</p>
+      <p class="texto texto--tenue texto--pequeno panel__bloque">${lista.length} componente(s).</p>
       ${tabla(['Componente', 'Categoría', ['Precio ref.', 'derecha'], 'Datos técnicos', ''], filas)}`;
   },
 
@@ -129,7 +128,7 @@ export default {
       const editar = e.target.closest('[data-editar]');
       if (editar) return formulario(lista.find((x) => x.id === Number(editar.dataset.editar)), recargar);
       const quitar = e.target.closest('[data-borrar]');
-      if (!quitar || !(await confirmar({ titulo: '¿Eliminar este componente?', mensaje: 'También se borran sus precios y reseñas. No se puede deshacer.' }))) return;
+      if (!quitar || !(await confirmar({ titulo: '¿Eliminar este componente?', mensaje: 'También se borran sus precios y comentarios. No se puede deshacer.' }))) return;
       try {
         await borrar(`/admin/catalogo/${quitar.dataset.borrar}`);
         aviso('Componente eliminado');

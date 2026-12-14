@@ -1,5 +1,9 @@
--- Consultas para ver las reglas de compatibilidad de ArmadorPC
--- Ábrelas en DB Browser for SQLite > Ejecutar SQL, sobre backend/armadorpc.db
+-- Consultas del core de ArmadorPC (las mismas que hace el servidor)
+-- Ábrelas en DB Browser for SQLite > Ejecutar SQL, sobre backend/armadorpc.db (con el backend apagado)
+
+-- ============================================================
+-- CONSULTA 1: compatibilidad (reglas_compatibilidad × componentes)
+-- ============================================================
 
 SELECT id, nombre, tipo, categoriaOrigen || '.' || atributoOrigen AS origen,
        categoriaDestino || '.' || atributoDestino AS destino, margen, activa
@@ -97,29 +101,44 @@ JOIN categorias cat ON cat.id = c.categoriaId
 GROUP BY a.id;
 
 -- ============================================================
--- Incidentes: lo que consulta el core al publicar un armado
+-- CONSULTA 2: recomendaciones en vivo
+-- Piezas de una categoría (aquí placas) con su mejor precio y cuántos comentarios
+-- tienen con las piezas ya elegidas (aquí el procesador id 1). Cambia los números para probar.
+-- La compatibilidad de cada una la decide la consulta 1 (en el servidor se combinan las dos).
 -- ============================================================
+SELECT c.id, c.marca || ' ' || c.nombre AS pieza, c.zocalo,
+       MIN(o.precio) AS mejor_precio,
+       (SELECT COUNT(*) FROM incidentes i
+         WHERE i.resuelto = 0
+           AND ((i.componenteId = c.id AND i.conComponenteId IN (1))
+             OR (i.conComponenteId = c.id AND i.componenteId IN (1)))) AS comentarios_con_mis_piezas
+FROM componentes c
+JOIN categorias k ON k.id = c.categoriaId AND k.codigo = 'PLACA'
+LEFT JOIN ofertas o ON o.componenteId = c.id AND o.enStock = 1
+GROUP BY c.id
+ORDER BY comentarios_con_mis_piezas, mejor_precio;
 
--- 1. Reportes abiertos por componente
-SELECT componenteId, COUNT(*) AS reportes
-FROM incidentes
-WHERE resuelto = 0
-GROUP BY componenteId;
+-- ============================================================
+-- CONSULTA 3: comentarios al guardar un armado
+-- Pares de piezas del mismo armado que otro usuario comentó, y por cuál recomienda cambiar
+-- ============================================================
+SELECT a.id AS armado, p.nombre AS pieza, con.nombre AS con_pieza, i.tipo, i.descripcion,
+       u.nombre AS usuario, r.nombre AS recomienda
+FROM armados a
+JOIN armado_componentes ap ON ap.armadoId = a.id
+JOIN armado_componentes ac ON ac.armadoId = a.id
+JOIN incidentes i ON i.componenteId = ap.componenteId AND i.conComponenteId = ac.componenteId AND i.resuelto = 0
+JOIN componentes p ON p.id = i.componenteId
+JOIN componentes con ON con.id = i.conComponenteId
+JOIN usuarios u ON u.id = i.usuarioId
+LEFT JOIN componentes r ON r.id = i.recomendadoId
+ORDER BY a.id;
 
--- 2. Reemplazos que recomiendan los usuarios y cuántos votos tiene cada uno
-SELECT c.nombre AS pieza_con_problema, r.nombre AS recomiendan, COUNT(*) AS votos
+-- Votos: por cuáles piezas recomiendan cambiar cada componente
+SELECT c.nombre AS pieza_comentada, r.nombre AS recomiendan, COUNT(*) AS votos
 FROM incidentes i
 JOIN componentes c ON c.id = i.componenteId
 JOIN componentes r ON r.id = i.recomendadoId
 WHERE i.resuelto = 0
 GROUP BY i.componenteId, i.recomendadoId
 ORDER BY votos DESC;
-
--- 3. Piezas reportadas dentro de cada armado guardado
-SELECT a.id, a.nombre AS armado, c.nombre AS pieza, COUNT(i.id) AS reportes
-FROM armados a
-JOIN armado_componentes ac ON ac.armadoId = a.id
-JOIN componentes c ON c.id = ac.componenteId
-JOIN incidentes i ON i.componenteId = c.id AND i.resuelto = 0
-GROUP BY a.id, c.id
-ORDER BY a.id, reportes DESC;

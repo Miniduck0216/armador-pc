@@ -1,32 +1,32 @@
-import { tienePermiso } from '../usuarios/permisos';
-import { randomBytes } from 'crypto';
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 import { Armado } from './armado.entity';
-import { HistorialArmado } from './historial-armado.entity';
-import { Accion, EDITABLES, ESTADOS, EstadoArmado, PENDIENTES_REVISION, TRANSICIONES } from './flujo-armado';
-import { NotificacionesService } from '../notificaciones/notificaciones.service';
 import { Usuario } from '../usuarios/usuario.entity';
+import { Componente } from '../componentes/componente.entity';
 import { ConfiguradorService } from '../configurador/configurador.service';
 import { IncidentesService } from '../incidentes/incidentes.service';
+
+// Reglas para aceptar un reemplazo al publicar
+const MARGEN_PRECIO = 0.3; // hasta 30 % más caro…
+const MARGEN_MINIMO = 30; // …o $30 más, lo que sea mayor
+const TOLERANCIA_RENDIMIENTO = 0.9; // puede rendir hasta 10 % menos
+const MAXIMO_SUGERENCIAS = 3;
 
 @Injectable()
 export class ArmadosService {
   constructor(
     @InjectRepository(Armado) private readonly repo: Repository<Armado>,
-    @InjectRepository(HistorialArmado) private readonly historial: Repository<HistorialArmado>,
     private readonly configurador: ConfiguradorService,
-    private readonly notificaciones: NotificacionesService,
     private readonly incidentes: IncidentesService,
   ) {}
+
+  // ---------- Guardar (publicar) y consultar armados ----------
 
   async crear(usuario: Usuario, nombre: string, ids: number[]) {
     if (!ids.length) throw new BadRequestException('Debes elegir al menos un componente');
     const piezas = await this.configurador.cargarPiezas(ids);
     const resumen = await this.configurador.resumen(ids);
-
-    // Se guardan los totales del momento: sirven para ver cómo cambió el precio después
     return this.repo.save(
       this.repo.create({
         nombre: nombre?.trim().slice(0, 60) || 'Mi armado',
@@ -40,11 +40,11 @@ export class ArmadosService {
     );
   }
 
-  // Solo el dueño (o un administrador) puede ver o borrar un armado
+  // Solo el dueño (o un administrador) puede ver, cambiar o borrar un armado
   private async propio(id: number, usuario: Usuario) {
     const armado = await this.repo.findOne({ where: { id } });
     if (!armado) throw new NotFoundException('El armado no existe');
-    if (armado.usuario?.id !== usuario.id && !tienePermiso(usuario, 'armados.revisar')) {
+    if (armado.usuario?.id !== usuario.id && usuario.rol !== 'admin') {
       throw new ForbiddenException('Este armado pertenece a otro usuario');
     }
     return armado;
@@ -52,138 +52,48 @@ export class ArmadosService {
 
   async detalle(id: number, usuario: Usuario) {
     const armado = await this.propio(id, usuario);
-    // Se recalcula con los precios y reglas actuales
-    const resumen = await this.configurador.resumen(armado.componentes.map((c) => c.id));
-    const diferencia = Math.round((resumen.total - armado.precioTotal) * 100) / 100;
-    return { armado, resumen, diferencia };
+    const ids = armado.componentes.map((c) => c.id);
+    // Se recalcula con los precios, reglas y comentarios de hoy
+    const [resumen, recomendaciones] = await Promise.all([this.configurador.resumen(ids), this.recomendar(ids)]);
+    return {
+      armado: {
+        id: armado.id,
+        nombre: armado.nombre,
+        fechaCreacion: armado.fechaCreacion,
+        precioTotal: armado.precioTotal,
+        dueno: armado.usuario?.nombre,
+      },
+      puedeEditar: armado.usuario?.id === usuario.id,
+      diferencia: Math.round((resumen.total - armado.precioTotal) * 100) / 100,
+      resumen,
+      recomendaciones,
+    };
   }
 
   async listarDe(usuarioId: number) {
     const armados = await this.repo.find({ where: { usuario: { id: usuarioId } }, order: { fechaCreacion: 'DESC' } });
-    // Precio de hoy para cada armado
+    const lista = [];
     for (const a of armados) {
       const r = await this.configurador.resumen(a.componentes.map((c) => c.id));
-      (a as any).precioHoy = r.total;
-      (a as any).diferencia = Math.round((r.total - a.precioTotal) * 100) / 100;
+      lista.push({
+        id: a.id,
+        nombre: a.nombre,
+        fechaCreacion: a.fechaCreacion,
+        esCompatible: r.compatibilidad.esCompatible,
+        puntajeTotal: r.rendimiento.puntaje,
+        precioTotal: a.precioTotal,
+        precioHoy: r.total,
+        diferencia: Math.round((r.total - a.precioTotal) * 100) / 100,
+        piezas: a.componentes.length,
+        combinaciones: r.combinaciones.length,
+      });
     }
-    return armados;
+    return lista;
   }
 
-  // Genera (una sola vez) un enlace público para que cualquiera vea el armado
-  async compartir(id: number, usuario: Usuario) {
-    const armado = await this.propio(id, usuario);
-    if (!armado.tokenPublico) {
-      armado.tokenPublico = randomBytes(9).toString('base64url');
-      await this.repo.save(armado);
-    }
-    return { token: armado.tokenPublico };
-  }
-
-  // Vista pública: sin datos del dueño, con precios y compatibilidad de hoy
-  async publico(token: string) {
-    if (!/^[A-Za-z0-9_-]{8,24}$/.test(token)) throw new NotFoundException('Este enlace no existe');
-    const armado = await this.repo.findOne({ where: { tokenPublico: token } });
-    if (!armado) throw new NotFoundException('Este enlace no existe o ya no está compartido');
-    const resumen = await this.configurador.resumen(armado.componentes.map((c) => c.id));
-    return {
-      armado: { nombre: armado.nombre, fechaCreacion: armado.fechaCreacion, precioGuardado: armado.precioTotal },
-      resumen,
-      diferencia: Math.round((resumen.total - armado.precioTotal) * 100) / 100,
-    };
-  }
-
-  contar() {
-    return this.repo.count();
-  }
-
-  async eliminar(id: number, usuario: Usuario) {
-    const armado = await this.propio(id, usuario);
-    if (PENDIENTES_REVISION.includes(armado.estado as EstadoArmado) && armado.usuario?.id === usuario.id) {
-      throw new BadRequestException('No puedes eliminar un armado mientras está en revisión');
-    }
-    await this.repo.delete(id);
-  }
-
-  // Piezas del armado con problemas reportados por usuarios y por cuáles cambiarlas
-  async incidentesDe(id: number, usuario: Usuario) {
-    const armado = await this.propio(id, usuario);
-    return this.incidentes.recomendar(armado.componentes.map((c) => c.id));
-  }
-
-  // ---------- Flujo de revisión ----------
-
-  historialDe(armadoId: number) {
-    return this.historial.find({ where: { armado: { id: armadoId } }, order: { fecha: 'ASC', id: 'ASC' } });
-  }
-
-  // Bandeja del técnico: armados enviados o en revisión, los más antiguos primero
-  pendientes() {
-    return this.repo.find({ where: { estado: In(PENDIENTES_REVISION) }, order: { fechaEstado: 'ASC' } });
-  }
-
-  // Aplica una acción del flujo. Todas las reglas se comprueban aquí, en el servidor:
-  // quién puede hacerla, desde qué estado, si exige motivo y si el armado es compatible.
-  async aplicarAccion(id: number, usuario: Usuario, accion: Accion, comentario?: string) {
-    const regla = TRANSICIONES[accion];
-    const armado = await this.repo.findOne({ where: { id } });
-    if (!armado) throw new NotFoundException('El armado no existe');
-
-    const esDueno = armado.usuario?.id === usuario.id;
-    if (regla.quien === 'dueno' && !esDueno) throw new ForbiddenException('Solo el dueño puede enviar su armado');
-    if (regla.quien === 'revisor') {
-      if (!tienePermiso(usuario, 'armados.revisar')) throw new ForbiddenException('Tu rol no puede revisar armados');
-      if (esDueno) throw new ForbiddenException('No puedes revisar tu propio armado');
-      if (accion !== 'tomar' && armado.revisor?.id !== usuario.id) throw new ForbiddenException('Este armado lo está revisando otro técnico');
-    }
-    const actual = armado.estado as EstadoArmado;
-    if (!regla.desde.includes(actual)) {
-      throw new BadRequestException(`No se puede ${accion} un armado en estado "${ESTADOS[actual] ?? actual}"`);
-    }
-    const texto = comentario?.trim() || null;
-    if (regla.pideMotivo && (!texto || texto.length < 5)) throw new BadRequestException('Escribe el motivo (mínimo 5 caracteres)');
-
-    // Regla del negocio: solo se revisan armados compatibles con los precios y reglas de hoy
-    if (accion === 'enviar') {
-      const r = await this.configurador.resumen(armado.componentes.map((c) => c.id));
-      if (!r.compatibilidad.esCompatible) throw new BadRequestException('Corrige los problemas de compatibilidad antes de enviarlo');
-      armado.esCompatible = true;
-    }
-
-    armado.estado = regla.hacia;
-    armado.fechaEstado = new Date();
-    if (accion === 'tomar') armado.revisor = usuario;
-    if (regla.pideMotivo) armado.motivo = texto;
-    if (accion === 'enviar' || accion === 'aprobar') armado.motivo = null;
-    await this.repo.save(armado);
-    await this.historial.save(this.historial.create({ armado, usuario, estadoAnterior: actual, estadoNuevo: regla.hacia, comentario: texto }));
-
-    // Notificaciones en la campana
-    const enlace = `/armado.html?id=${armado.id}`;
-    if (accion === 'enviar') {
-      // Al publicar se consulta la tabla de incidentes: el técnico sabe si lleva piezas reportadas
-      const reportadas = (await this.incidentes.recomendar(armado.componentes.map((c) => c.id))).length;
-      const nota = reportadas ? ` (${reportadas} pieza(s) con problemas reportados)` : '';
-      await this.notificaciones.avisarAPermiso('armados.revisar', `Nuevo armado para revisar: "${armado.nombre}"${nota}`, enlace, usuario.id);
-    } else if (armado.usuario) {
-      const mensajes: Record<string, string> = {
-        tomar: `Tu armado "${armado.nombre}" está en revisión`,
-        aprobar: `Tu armado "${armado.nombre}" fue aprobado`,
-        devolver: `Tu armado "${armado.nombre}" necesita cambios: ${texto}`,
-        rechazar: `Tu armado "${armado.nombre}" fue rechazado: ${texto}`,
-      };
-      await this.notificaciones.avisar(armado.usuario.id, mensajes[accion], enlace);
-    }
-    return { estado: armado.estado, nombreEstado: ESTADOS[armado.estado as EstadoArmado] };
-  }
-
-  // El dueño cambia las piezas mientras el armado está en borrador o por corregir
   async actualizarPiezas(id: number, usuario: Usuario, ids: number[]) {
-    const armado = await this.repo.findOne({ where: { id } });
-    if (!armado) throw new NotFoundException('El armado no existe');
-    if (armado.usuario?.id !== usuario.id) throw new ForbiddenException('Este armado pertenece a otro usuario');
-    if (!EDITABLES.includes(armado.estado as EstadoArmado)) {
-      throw new BadRequestException(`Un armado en estado "${ESTADOS[armado.estado as EstadoArmado]}" no se puede editar`);
-    }
+    const armado = await this.propio(id, usuario);
+    if (armado.usuario?.id !== usuario.id) throw new ForbiddenException('Solo el dueño puede cambiar las piezas');
     if (!ids.length) throw new BadRequestException('Debes elegir al menos un componente');
     const resumen = await this.configurador.resumen(ids);
     armado.componentes = await this.configurador.cargarPiezas(ids);
@@ -192,6 +102,95 @@ export class ArmadosService {
     armado.puntajeTotal = resumen.rendimiento.puntaje;
     armado.esCompatible = resumen.compatibilidad.esCompatible;
     await this.repo.save(armado);
-    return { id: armado.id };
+    return { ok: true };
+  }
+
+  async eliminar(id: number, usuario: Usuario) {
+    const armado = await this.propio(id, usuario);
+    await this.repo.remove(armado);
+  }
+
+  // ---------- CONSULTA 3: comentarios al publicar un armado ----------
+  // 1. Cruza la tabla incidentes con las piezas del armado: busca pares (A, B) que estén
+  //    los dos en el armado y que otro usuario haya reportado como problemáticos.
+  // 2. Para cada pieza reportada pide al configurador las opciones de su categoría
+  //    (ya marcadas como compatibles o no, y con sus propios choques).
+  // 3. Acepta un reemplazo si es compatible, no choca con el resto, tiene stock, cuesta
+  //    parecido y tiene la misma potencia. Si no hay suficientes, completa con las compatibles
+  //    más cercanas y avisa en qué se salen del rango.
+  // 4. Primero van las que recomendaron los usuarios (votos de la columna recomendadoId).
+  async recomendar(ids: number[]) {
+    const piezas = await this.configurador.cargarPiezas(ids);
+    const choques = await this.incidentes.choques(ids, ids);
+    const reportadas = piezas.filter((p) => choques.has(p.id));
+    if (!reportadas.length) return [];
+    const votos = await this.incidentes.votos(reportadas.map((p) => p.id));
+
+    const resultado = [];
+    for (const pieza of reportadas) {
+      const opciones = await this.configurador.opciones(pieza.categoria.codigo, ids);
+      const actual = opciones.find((o) => o.id === pieza.id);
+      const precioMaximo = Math.round((actual.precio + Math.max(actual.precio * MARGEN_PRECIO, MARGEN_MINIMO)) * 100) / 100;
+      const votosPieza = votos.get(pieza.id) ?? new Map<number, number>();
+
+      const cumplen = [];
+      const cercanas = [];
+      const descartadas = [];
+      for (const o of opciones.filter((x) => x.id !== pieza.id)) {
+        const conVotos = { ...this.resumenOpcion(o, actual.precio), votos: votosPieza.get(o.id) ?? 0 };
+        const bloqueo = this.bloqueo(o);
+        if (bloqueo) {
+          if (votosPieza.has(o.id)) descartadas.push({ ...conVotos, motivo: bloqueo });
+          continue;
+        }
+        const ajuste = this.ajuste(pieza, o, precioMaximo);
+        (ajuste ? cercanas : cumplen).push({ ...conVotos, ajuste });
+      }
+      cumplen.sort((a, b) => b.votos - a.votos || Math.abs(a.diferencia) - Math.abs(b.diferencia) || b.puntaje - a.puntaje);
+      const distancia = (x: any) =>
+        pieza.categoria.codigo === 'FUENTE' ? Math.abs((x.potenciaW ?? 0) - (pieza.potenciaW ?? 0)) : Math.abs(x.puntaje - pieza.puntajeRendimiento);
+      cercanas.sort((a, b) => b.votos - a.votos || distancia(a) - distancia(b) || Math.abs(a.diferencia) - Math.abs(b.diferencia));
+
+      resultado.push({
+        pieza: { id: pieza.id, nombre: pieza.nombre, marca: pieza.marca, categoria: pieza.categoria.nombre, precio: actual.precio, imagen: actual.imagen, puntaje: actual.puntaje, potenciaW: pieza.potenciaW },
+        choques: choques.get(pieza.id),
+        precioMaximo,
+        alternativas: [...cumplen, ...cercanas].slice(0, MAXIMO_SUGERENCIAS),
+        descartadas,
+      });
+    }
+    return resultado;
+  }
+
+  // Impide usar la pieza: no encaja, choca con otra pieza del armado o está agotada
+  private bloqueo(o: any): string | null {
+    if (!o.compatible) return `No es compatible con tu armado: ${o.motivo}`;
+    if (o.choques.length) return `También dio problemas con tu ${o.choques[0].conNombre}`;
+    if (o.tieneOfertas && !o.enStock) return 'Está agotada en todas las tiendas';
+    return null;
+  }
+
+  // La pieza sirve, pero se sale del rango de precio o de potencia: se avisa en qué
+  private ajuste(actual: Componente, o: any, precioMaximo: number): string | null {
+    if (o.precio > precioMaximo) return `Cuesta más que el máximo sugerido ($${precioMaximo.toFixed(2)})`;
+    if (actual.categoria.codigo === 'FUENTE') {
+      if ((o.potenciaW ?? 0) < (actual.potenciaW ?? 0)) return `Entrega menos vatios (${o.potenciaW} W frente a ${actual.potenciaW} W)`;
+    } else if (o.puntaje < actual.puntajeRendimiento * TOLERANCIA_RENDIMIENTO) {
+      return `Rinde menos (${o.puntaje}/100 frente a ${actual.puntajeRendimiento}/100)`;
+    }
+    return null;
+  }
+
+  private resumenOpcion(o: any, precioActual: number) {
+    return {
+      id: o.id,
+      nombre: o.nombre,
+      marca: o.marca,
+      precio: o.precio,
+      diferencia: Math.round((o.precio - precioActual) * 100) / 100,
+      puntaje: o.puntaje,
+      potenciaW: o.potenciaW,
+      imagen: o.imagen,
+    };
   }
 }

@@ -28,7 +28,7 @@ function sincronizarUrl() {
 
 function pintarCabecera() {
   const c = categorias.find((x) => x.codigo === filtros.categoria);
-  $('#titulo').textContent = c ? c.plural : filtros.orden === 'bajada' ? 'Bajadas de precio' : 'Biblioteca de componentes';
+  $('#titulo').textContent = c ? c.plural : 'Biblioteca de componentes';
   $('#miga').innerHTML = c ? `<a class="cabecera-pagina__miga" href="/componentes.html">Componentes</a> / ${esc(c.plural)}` : 'Componentes';
   $('#descripcion').textContent = c?.descripcion ?? 'Busca, filtra y compara piezas con el mejor precio de hoy en tiendas de Ecuador.';
   document.title = `${c ? c.plural : 'Componentes'} · ArmadorPC`;

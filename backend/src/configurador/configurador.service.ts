@@ -7,6 +7,7 @@ import { ReglasService } from '../reglas/reglas.service';
 import { CompatibilidadService } from './compatibilidad.service';
 import { RendimientoService, Uso } from './rendimiento.service';
 import { destacados } from '../productos/productos.service';
+import { Choque, IncidentesService } from '../incidentes/incidentes.service';
 
 export interface PiezaResumen {
   id: number;
@@ -21,12 +22,10 @@ export interface PiezaResumen {
   consumoW: number;
   puntaje: number;
   conflicto: boolean; // participa en una regla que no se cumple
+  choques: Choque[]; // comentarios de usuarios: falló junto con otra pieza elegida
   imagen: string | null;
   tieneOfertas: boolean; // false = solo hay precio de referencia
 }
-
-// Reparto del presupuesto por categoría cuando se arma automáticamente
-const REPARTO: Record<string, number> = { RAM: 0.08, ALMAC: 0.07 };
 
 @Injectable()
 export class ConfiguradorService {
@@ -37,6 +36,7 @@ export class ConfiguradorService {
     private readonly reglas: ReglasService,
     private readonly compatibilidad: CompatibilidadService,
     private readonly rendimiento: RendimientoService,
+    private readonly incidentes: IncidentesService,
   ) {}
 
   // Convierte "1,2,3" o [1,2,3] en una lista de ids válida
@@ -58,17 +58,22 @@ export class ConfiguradorService {
   // Todo lo que el configurador necesita saber de una selección de piezas
   async resumen(ids: number[], uso: Uso = 'juegos') {
     const piezas = await this.cargarPiezas(ids);
-    const [precios, categorias, compat] = await Promise.all([
-      this.precios.mejoresPrecios(piezas.map((p) => p.id)),
+    const elegidos = piezas.map((p) => p.id);
+    const [precios, categorias, compat, choques] = await Promise.all([
+      this.precios.mejoresPrecios(elegidos),
       this.categorias.listar(),
-      this.compatibilidad.verificar(piezas),
+      this.compatibilidad.verificar(piezas), // CONSULTA 1: reglas_compatibilidad contra las piezas
+      this.incidentes.choques(elegidos, elegidos), // comentarios entre piezas de este mismo armado
     ]);
 
     const conConflicto = new Set(
       compat.resultados.filter((r) => !r.cumple && !r.omitida).flatMap((r) => r.categorias),
     );
 
-    const lista: PiezaResumen[] = piezas.map((p) => this.pieza(p, precios.get(p.id), conConflicto.has(p.categoria.codigo)));
+    const lista: PiezaResumen[] = piezas.map((p) => ({
+      ...this.pieza(p, precios.get(p.id), conConflicto.has(p.categoria.codigo)),
+      choques: choques.get(p.id) ?? [],
+    }));
     const total = this.redondear(lista.reduce((t, p) => t + p.precio, 0));
     const totalReferencia = this.redondear(lista.reduce((t, p) => t + p.precioReferencia, 0));
 
@@ -94,6 +99,14 @@ export class ConfiguradorService {
     }
     lista.filter((p) => !p.enStock).forEach((p) => advertencias.push(`${p.nombre} está agotado en todas las tiendas`));
 
+    // Combinaciones que otros usuarios reportaron (cada par se avisa una sola vez)
+    const vistos = new Set<string>();
+    const combinaciones = lista.flatMap((p) =>
+      p.choques
+        .filter((c) => !vistos.has([p.id, c.conId].sort().join('-')) && vistos.add([p.id, c.conId].sort().join('-')))
+        .map((c) => ({ pieza: p.nombre, con: c.conNombre, tipo: c.tipo, descripcion: c.descripcion, usuario: c.usuario })),
+    );
+
     return {
       piezas: lista,
       ids: piezas.map((p) => p.id),
@@ -106,17 +119,27 @@ export class ConfiguradorService {
       rendimiento: this.rendimiento.calcular(piezas, uso),
       porTienda: [...porTienda.values()].sort((a, b) => b.subtotal - a.subtotal),
       advertencias,
+      combinaciones,
     };
   }
 
-  // Piezas de una categoría con su precio y si encajan con lo ya elegido
-  async opciones(codigo: string, ids: number[], buscar = '', orden = 'precio') {
+  // Piezas de una categoría ordenadas para recomendar (CONSULTA 2). Cruza tres fuentes:
+  //  - reglas_compatibilidad: ¿encaja con lo ya elegido?
+  //  - incidentes: ¿otros usuarios reportaron problemas con alguna de mis piezas?
+  //  - ofertas: mejor precio, para medir el rendimiento por dólar
+  async opciones(codigo: string, ids: number[], buscar = '', orden = 'recomendado') {
     const [candidatos, seleccion, reglas] = await Promise.all([
       this.componentes.listar(codigo),
       this.cargarPiezas(ids),
       this.reglas.listarActivas(),
     ]);
-    const precios = await this.precios.mejoresPrecios(candidatos.map((c) => c.id));
+    const otras = seleccion.filter((s) => s.categoria.codigo !== codigo).map((s) => s.id);
+    const idsCandidatos = candidatos.map((c) => c.id);
+    const [precios, choques, reportes] = await Promise.all([
+      this.precios.mejoresPrecios(idsCandidatos),
+      this.incidentes.choques(idsCandidatos, otras),
+      this.incidentes.reportesAbiertos(idsCandidatos),
+    ]);
     const texto = buscar.trim().toLowerCase();
     const elegido = seleccion.find((s) => s.categoria.codigo === codigo)?.id ?? null;
 
@@ -125,132 +148,60 @@ export class ConfiguradorService {
       if (texto && !`${c.marca} ${c.nombre}`.toLowerCase().includes(texto)) continue;
       const motivo = await this.compatibilidad.conflicto(c, seleccion, reglas);
       const precio = precios.get(c.id);
+      const pieza = this.pieza(c, precio, false);
       resultado.push({
-        ...this.pieza(c, precio, false),
+        ...pieza,
         potenciaW: c.potenciaW, // solo lo usan las fuentes
         destacados: destacados(c),
         ofertas: precio?.ofertas ?? 0,
         compatible: !motivo,
         motivo,
+        choques: choques.get(c.id) ?? [],
+        reportes: reportes.get(c.id) ?? 0,
+        // Rendimiento por cada $100 (si la categoría no tiene puntaje, gana la más barata)
+        valor: pieza.puntaje ? Math.round((pieza.puntaje / pieza.precio) * 1000) / 10 : 0,
         elegido: c.id === elegido,
+        recomendada: false,
       });
     }
 
+    // Recomendado: compatibles primero, luego sin choques con mis piezas, luego mejor valor y menos reportes
+    const recomendado = (a: any, b: any) =>
+      Number(b.compatible) - Number(a.compatible) ||
+      a.choques.length - b.choques.length ||
+      Number(b.enStock || !b.tieneOfertas) - Number(a.enStock || !a.tieneOfertas) ||
+      b.valor - a.valor ||
+      a.reportes - b.reportes ||
+      a.precio - b.precio;
     const ordenes: Record<string, (a: any, b: any) => number> = {
-      precio: (a, b) => a.precio - b.precio,
-      precio_desc: (a, b) => b.precio - a.precio,
-      rendimiento: (a, b) => b.puntaje - a.puntaje || a.precio - b.precio,
-      nombre: (a, b) => `${a.marca} ${a.nombre}`.localeCompare(`${b.marca} ${b.nombre}`),
+      recomendado,
+      precio: (a, b) => Number(b.compatible) - Number(a.compatible) || a.precio - b.precio,
+      precio_desc: (a, b) => Number(b.compatible) - Number(a.compatible) || b.precio - a.precio,
+      rendimiento: (a, b) => Number(b.compatible) - Number(a.compatible) || b.puntaje - a.puntaje || a.precio - b.precio,
+      nombre: (a, b) => a.nombre.localeCompare(b.nombre),
     };
-    // Las compatibles siempre primero
-    return resultado.sort((a, b) => Number(b.compatible) - Number(a.compatible) || (ordenes[orden] ?? ordenes.precio)(a, b));
+    // La mejor según el criterio recomendado se marca con la etiqueta "Recomendada"
+    const mejor = [...resultado].sort(recomendado)[0];
+    if (mejor?.compatible && !mejor.choques.length) mejor.recomendada = true;
+    return resultado.sort(ordenes[orden] ?? recomendado);
   }
 
-  // Modo rápido: arma automáticamente el mejor equipo posible para un presupuesto.
-  // Prueba todas las combinaciones de procesador y tarjeta gráfica, completa el resto
-  // con piezas compatibles y se queda con la de mayor rendimiento que entre en el presupuesto.
-  async sugerir(presupuesto: number, uso: Uso = 'juegos', opciones: { sinGrafica?: boolean } = {}) {
-    presupuesto = Math.round(Number(presupuesto));
-    if (!Number.isFinite(presupuesto) || presupuesto < 100 || presupuesto > 20000) {
-      throw new BadRequestException('El presupuesto debe estar entre $100 y $20.000');
+  // Mejor pieza para cada categoría que falta, según lo que ya está elegido
+  async recomendaciones(ids: number[]) {
+    const [categorias, seleccion] = await Promise.all([this.categorias.listar(), this.cargarPiezas(ids)]);
+    const elegidas = new Set(seleccion.map((p) => p.categoria.codigo));
+    const faltan = categorias.filter((c) => c.grupo !== 'periferico' && !elegidas.has(c.codigo));
+    const resultado = [];
+    for (const c of faltan) {
+      const mejor = (await this.opciones(c.codigo, ids)).find((o) => o.recomendada);
+      if (!mejor) continue;
+      const razones = [
+        ids.length ? 'Encaja con tus piezas y nadie reportó problemas con ellas' : null,
+        mejor.puntaje ? `mejor rendimiento por dólar (${mejor.puntaje}/100)` : 'la más barata que encaja',
+      ].filter(Boolean);
+      resultado.push({ categoria: c.codigo, categoriaNombre: c.nombre, pieza: mejor, razon: razones.join(' · ') });
     }
-
-    const [todos, reglas] = await Promise.all([this.componentes.listar(), this.reglas.listarActivas()]);
-    const precios = await this.precios.mejoresPrecios(todos.map((c) => c.id));
-    const precio = (c: Componente) => precios.get(c.id)?.mejor ?? c.precio;
-    const disponibles = todos.filter((c) => precios.get(c.id)?.hayStock !== false);
-    const de = (codigo: string) => disponibles.filter((c) => c.categoria.codigo === codigo).sort((a, b) => precio(a) - precio(b));
-
-    const cat = Object.fromEntries(['CPU', 'GPU', 'PLACA', 'RAM', 'ALMAC', 'REFRIG', 'FUENTE', 'CAJA'].map((c) => [c, de(c)]));
-
-    // Elige la pieza más cara que entra en el tope (mejor calidad); si ninguna entra, la más barata
-    const dentroDe = (lista: Componente[], tope: number) =>
-      [...lista].reverse().find((c) => precio(c) <= tope) ?? lista[0];
-
-    const compatibleCon = async (c: Componente, actuales: Componente[]) =>
-      !(await this.compatibilidad.conflicto(c, actuales, reglas));
-    const primeraCompatible = async (lista: Componente[], actuales: Componente[]) => {
-      for (const c of lista) if (await compatibleCon(c, actuales)) return c;
-      return null;
-    };
-
-    let mejor: { piezas: Componente[]; total: number; puntaje: number } | null = null;
-    let minimo = Infinity;
-
-    // Equipos de oficina: sin tarjeta gráfica, con un procesador que tenga gráficos integrados
-    const tieneGraficos = (c: Componente) => !!c.atributos?.['Gráficos integrados'] && c.atributos['Gráficos integrados'] !== 'No';
-    const cpus = opciones.sinGrafica ? cat.CPU.filter(tieneGraficos) : cat.CPU;
-    const gpus: (Componente | null)[] = opciones.sinGrafica ? [null] : cat.GPU;
-
-    for (const cpu of cpus) {
-      for (const gpu of gpus) {
-        const base = precio(cpu) + (gpu ? precio(gpu) : 0);
-        if (base > presupuesto) continue;
-
-        const piezas: Componente[] = gpu ? [cpu, gpu] : [cpu];
-        const placa = await primeraCompatible(cat.PLACA, piezas);
-        if (!placa) continue;
-        piezas.push(placa);
-
-        const rams = [];
-        for (const r of cat.RAM) if (await compatibleCon(r, piezas)) rams.push(r);
-        if (!rams.length) continue;
-        piezas.push(dentroDe(rams, presupuesto * REPARTO.RAM));
-        piezas.push(dentroDe(cat.ALMAC, presupuesto * REPARTO.ALMAC));
-
-        const refrig = await primeraCompatible(cat.REFRIG, piezas);
-        if (refrig) piezas.push(refrig);
-        const caja = await primeraCompatible(cat.CAJA, piezas);
-        if (caja) piezas.push(caja);
-        const fuente = await primeraCompatible(cat.FUENTE, piezas);
-        if (!fuente) continue;
-        piezas.push(fuente);
-
-        const total = this.redondear(piezas.reduce((t, p) => t + precio(p), 0));
-        minimo = Math.min(minimo, total);
-        if (total > presupuesto) continue;
-
-        const porCategoria = new Map(piezas.map((p) => [p.categoria.codigo, p]));
-        let puntaje = this.rendimiento.puntaje(porCategoria, uso);
-        if (this.rendimiento.detectarCuello(porCategoria)) puntaje -= 4; // se prefieren equipos equilibrados
-        if (!mejor || puntaje > mejor.puntaje || (puntaje === mejor.puntaje && total < mejor.total)) {
-          mejor = { piezas, total, puntaje };
-        }
-      }
-    }
-
-    if (!mejor) {
-      const sugerido = Number.isFinite(minimo) ? ` El equipo más económico posible cuesta $${minimo.toFixed(2)}.` : '';
-      throw new BadRequestException(`No se puede armar un equipo completo con $${presupuesto}.${sugerido}`);
-    }
-
-    // Con el dinero que sobra se mejoran las piezas que no cambian el puntaje
-    // (placa, refrigeración, caja), sin pasar de un tope razonable por categoría.
-    const topes: Record<string, number> = { PLACA: 0.14, REFRIG: 0.06, CAJA: 0.07 };
-    for (const codigo of ['PLACA', 'REFRIG', 'CAJA']) {
-      const actual = mejor.piezas.find((p) => p.categoria.codigo === codigo);
-      if (!actual) continue;
-      const resto = mejor.piezas.filter((p) => p !== actual);
-      const margen = presupuesto - (mejor.total - precio(actual));
-      for (const c of [...cat[codigo]].reverse()) {
-        if (precio(c) <= precio(actual) || precio(c) > margen || precio(c) > presupuesto * topes[codigo]) continue;
-        if (codigo === 'PLACA' && c.formato === 'ITX' && actual.formato !== 'ITX') continue; // no achica el equipo
-        if (!(await compatibleCon(c, resto))) continue;
-        // La placa nueva no debe romper la compatibilidad de las demás piezas
-        const prueba = await this.compatibilidad.verificar([...resto, c], reglas);
-        if (!prueba.esCompatible) continue;
-        mejor.piezas = [...resto, c];
-        mejor.total = this.redondear(mejor.total - precio(actual) + precio(c));
-        break;
-      }
-    }
-
-    return {
-      presupuesto,
-      uso,
-      sobrante: this.redondear(presupuesto - mejor.total),
-      ...(await this.resumen(mejor.piezas.map((p) => p.id), uso)),
-    };
+    return resultado;
   }
 
   private pieza(p: Componente, precio: ResumenPrecio | undefined, conflicto: boolean): PiezaResumen {
@@ -267,7 +218,8 @@ export class ConfiguradorService {
       consumoW: p.consumoW,
       puntaje: p.puntajeRendimiento,
       conflicto,
-      imagen: p.imagenTienda || p.imagenUrl || null,
+      choques: [],
+      imagen: p.imagenUrl || null,
       tieneOfertas: !!precio && precio.ofertas > 0,
     };
   }

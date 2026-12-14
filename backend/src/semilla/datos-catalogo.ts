@@ -48,24 +48,13 @@ export const CATEGORIAS: Partial<Categoria>[] = [
     queMirar: 'Primero potencia y si incluye subwoofer; después conexión (USB, 3,5 mm, Bluetooth).' },
 ];
 
-// Tiendas REALES de Ecuador con catálogo público por API de WooCommerce
-// (se comprobó que responden en /wp-json/wc/store/v1/products), más AliExpress y
-// Mercado Libre Ecuador, que necesitan claves propias. Las "simuladas" son ficticias
-// y solo se usan en modo demostración (PRECIOS_MODO=demo).
+
+// Tiendas de demostración (ficticias): cada componente tiene precio en dos o tres de ellas
 export const TIENDAS: Partial<Tienda>[] = [
-  { nombre: 'Computron', sitioWeb: 'https://www.computron.com.ec', fuente: 'woocommerce', ciudad: 'Guayaquil', color: '#e3262f', costoEnvio: 0, diasEntrega: 3, valoracion: 4.3 },
-  { nombre: 'Tecnosmart', sitioWeb: 'https://www.tecnosmart.com.ec', fuente: 'woocommerce', ciudad: 'Quito', color: '#1f6feb', costoEnvio: 0, diasEntrega: 3, valoracion: 4.4 },
-  { nombre: 'MTEC', sitioWeb: 'https://mtec-ec.com', fuente: 'woocommerce', ciudad: 'Quito', color: '#7c3aed', costoEnvio: 0, diasEntrega: 3, valoracion: 4.4 },
-  { nombre: 'NomadaWare', sitioWeb: 'https://nomadaware.com.ec', fuente: 'woocommerce', ciudad: 'Ecuador', color: '#e6007e', costoEnvio: 0, diasEntrega: 3, valoracion: 4.3 },
-  { nombre: 'Neutron PC Gamer', sitioWeb: 'https://neutronpcgamer.com', fuente: 'woocommerce', ciudad: 'Ecuador', color: '#0ea5a4', costoEnvio: 0, diasEntrega: 3, valoracion: 4.3 },
-  { nombre: 'AliExpress', sitioWeb: 'https://es.aliexpress.com', fuente: 'aliexpress', pais: 'China (envío a Ecuador)', color: '#ff4747', costoEnvio: 0, diasEntrega: 20, valoracion: 4.0 },
-  { nombre: 'Mercado Libre Ecuador', sitioWeb: 'https://www.mercadolibre.com.ec', fuente: 'mercadolibre', color: '#ffe600', costoEnvio: 0, diasEntrega: 4, valoracion: 4.2 },
-  // Ficticias (modo demo)
-  { nombre: 'TecnoMundo (demo)', sitioWeb: 'https://tecnomundo.example', fuente: 'simulada', color: '#22c55e', costoEnvio: 0, diasEntrega: 2, valoracion: 4.6 },
-  { nombre: 'GamerZone (demo)', sitioWeb: 'https://gamerzone.example', fuente: 'simulada', color: '#ec4899', costoEnvio: 4.99, diasEntrega: 1, valoracion: 4.4 },
-  { nombre: 'ByteShop (demo)', sitioWeb: 'https://byteshop.example', fuente: 'simulada', color: '#0ea5e9', costoEnvio: 5.99, diasEntrega: 3, valoracion: 4.2 },
-  { nombre: 'MegaPC (demo)', sitioWeb: 'https://megapc.example', fuente: 'simulada', color: '#f59e0b', costoEnvio: 0, diasEntrega: 4, valoracion: 4.0 },
-  { nombre: 'PixelStore (demo)', sitioWeb: 'https://pixelstore.example', fuente: 'simulada', color: '#8b5cf6', costoEnvio: 3.5, diasEntrega: 2, valoracion: 4.5 },
+  { nombre: 'TecnoMundo (demo)', sitioWeb: 'https://tecnomundo.example', color: '#22c55e' },
+  { nombre: 'GamerZone (demo)', sitioWeb: 'https://gamerzone.example', color: '#ec4899' },
+  { nombre: 'MegaPC (demo)', sitioWeb: 'https://megapc.example', color: '#f59e0b' },
+  { nombre: 'PixelStore (demo)', sitioWeb: 'https://pixelstore.example', color: '#8b5cf6' },
 ];
 
 type Dato = Partial<Componente> & { cat: string };

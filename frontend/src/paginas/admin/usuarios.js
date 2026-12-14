@@ -1,11 +1,10 @@
-// Sección "Usuarios": cuentas, su rol (llave foránea a la tabla roles) y si están activas
+// Sección "Usuarios": cuentas, su rol (administrador o usuario) y si están activas
 import { actualizar, api, enviar } from '../../js/api.js';
 import { icono } from '../../js/iconos.js';
 import { aviso, esc, fecha, hace, tabla } from '../../js/util.js';
 import { campo, formularioModal, interruptor, opciones } from './comun.js';
 
-let roles = [];
-const listaRoles = () => roles.map((r) => [r.id, esc(r.nombre)]);
+const ROLES = [['usuario', 'Usuario'], ['admin', 'Administrador']];
 
 // Crear cuenta: la validación real (correo, contraseña segura, rol) la hace el servidor
 function formulario(recargar) {
@@ -17,13 +16,13 @@ function formulario(recargar) {
       ${campo('Nombre', '<input name="nombre" required minlength="2" maxlength="60">')}
       ${campo('Correo', '<input name="correo" type="email" required maxlength="120">')}
       ${campo('Contraseña (8 o más caracteres, con letras y números)', '<input name="contrasena" type="password" required minlength="8" maxlength="72" autocomplete="new-password">')}
-      ${campo('Rol', `<select name="rolId" required><option value="">Elige un rol…</option>${opciones(listaRoles())}</select>`)}`,
+      ${campo('Rol', `<select name="rol" required>${opciones(ROLES)}</select>`)}`,
     alEnviar: async (f) => {
       await enviar('/admin/usuarios', {
         nombre: f.nombre.value.trim(),
         correo: f.correo.value.trim(),
         contrasena: f.contrasena.value,
-        rolId: Number(f.rolId.value),
+        rol: f.rol.value,
       });
       aviso('Cuenta creada');
       recargar();
@@ -34,17 +33,15 @@ function formulario(recargar) {
 export default {
   titulo: 'Usuarios',
   icono: 'usuario',
-  permiso: 'usuarios.gestionar',
 
   async html() {
-    const [lista, rolesLista] = await Promise.all([api('/admin/usuarios'), api('/admin/roles-lista')]);
-    roles = rolesLista;
+    const lista = await api('/admin/usuarios');
     const filas = lista.map((u) => [
       `<b>${esc(u.nombre)}</b>${u.esYo ? ' <span class="insignia">Tú</span>' : ''}<small class="tabla__detalle">${esc(u.correo)}</small>`,
       `<span class="texto texto--pequeno">${fecha(u.fechaRegistro)}</span>`,
       `<span class="texto texto--pequeno">${u.ultimoIngreso ? hace(u.ultimoIngreso) : 'nunca'}</span>`,
       // El rol se elige de un desplegable: nunca se escribe a mano
-      `<select class="formulario__corto" data-rol="${u.id}" ${u.esYo ? 'disabled' : ''}>${opciones(listaRoles(), u.rol?.id)}</select>`,
+      `<select class="formulario__corto" data-rol="${u.id}" ${u.esYo ? 'disabled' : ''}>${opciones(ROLES, u.rol ?? 'usuario')}</select>`,
       interruptor(`data-activo="${u.id}" ${u.activo ? 'checked' : ''} ${u.esYo ? 'disabled' : ''}`),
     ]);
     return `
@@ -58,7 +55,7 @@ export default {
       const t = e.target;
       try {
         if (t.dataset.rol) {
-          await actualizar(`/admin/usuarios/${t.dataset.rol}`, { rolId: Number(t.value) });
+          await actualizar(`/admin/usuarios/${t.dataset.rol}`, { rol: t.value });
           aviso('Rol actualizado');
         } else if (t.dataset.activo) {
           await actualizar(`/admin/usuarios/${t.dataset.activo}`, { activo: t.checked });

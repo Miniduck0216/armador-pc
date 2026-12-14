@@ -1,21 +1,22 @@
 // Configurador (core): eliges una pieza por categoría y el servidor responde con el
-// total, la compatibilidad, el consumo y el rendimiento del equipo.
-//   1. Asistente por presupuesto   2. Filas de categorías   3. Resumen lateral
-//   4. Selector de piezas (modal)  5. Guardar en la cuenta  6. Eventos
+// total, la compatibilidad, el consumo, el rendimiento y los comentarios de otros usuarios.
+//   1. Filas de categorías (con la pieza recomendada)   2. Resumen lateral
+//   3. Selector de piezas (modal)   4. Guardar (revisa los comentarios antes)   5. Eventos
 import { montar, usuario } from '../js/layout.js';
 import { actualizar as actualizarApi, api, consulta, enviar, irAIngresar } from '../js/api.js';
 import { icono } from '../js/iconos.js';
-import { $, aviso, confirmar, copiar, dinero, esc, imagen, modal, param, retrasar } from '../js/util.js';
+import { $, aviso, confirmar, dinero, esc, imagen, modal, param, retrasar } from '../js/util.js';
 import { guardarPc, idsPc, leerPc, ponerEnPc, quitarDePc } from '../js/estado.js';
 import { chips } from '../js/tarjetas.js';
 import { estadoCompatibilidad, listaReglas } from '../js/compatibilidad.js';
 import { armadoEnEdicion, terminarEdicion } from '../js/edicion.js';
-import { productosTienda } from './nomada.js';
+import { htmlRecomendaciones } from '../js/incidentes.js';
 
 montar('armar');
 
 let categorias = [];
 let resumen = null; // última respuesta del servidor
+let recomendadas = []; // mejor pieza para cada categoría que falta
 let uso = 'juegos';
 
 const esPeriferico = (codigo) => categorias.find((c) => c.codigo === codigo)?.grupo === 'periferico';
@@ -31,41 +32,7 @@ if (edicion) {
   });
 }
 
-// ---------- 1. Asistente por presupuesto ----------
-const asistente = $('#asistente');
-const botonAsistente = $('#abrir-asistente');
-
-function mostrarAsistente(ver) {
-  asistente.hidden = !ver;
-  botonAsistente.innerHTML = ver ? `${icono('x')} Cerrar asistente` : `${icono('varita')} Usar el asistente`;
-}
-
-async function armarConAsistente(e) {
-  e.preventDefault();
-  const boton = asistente.querySelector('button');
-  boton.disabled = true;
-  boton.textContent = 'Armando…';
-  try {
-    uso = asistente.uso.value;
-    const datos = { presupuesto: asistente.presupuesto.value, uso, sinGrafica: asistente.sinGrafica.checked };
-    const r = await api(`/configurador/sugerir${consulta(datos)}`);
-    const pc = Object.fromEntries(r.piezas.map((p) => [p.categoria, p.id]));
-    // Se conservan los periféricos que ya había elegido
-    for (const [cat, id] of Object.entries(leerPc())) if (esPeriferico(cat)) pc[cat] = id;
-    guardarPc(pc);
-    aviso(`Listo: equipo de ${dinero(r.total)}${r.sobrante > 0 ? ` (te sobran ${dinero(r.sobrante)})` : ''}`);
-    mostrarAsistente(false);
-    await actualizar();
-    $('#lista').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (er) {
-    aviso(er.message, 'error');
-  } finally {
-    boton.disabled = false;
-    boton.textContent = 'Armar mi PC';
-  }
-}
-
-// ---------- 2. Filas de categorías ----------
+// ---------- 1. Filas de categorías ----------
 function piezaElegida(p) {
   const tienda = p.tieneOfertas && p.tienda ? `en <b style="color:${esc(p.tienda.color)}">${esc(p.tienda.nombre)}</b>${p.enStock ? '' : ' · sin stock'}` : 'Precio de referencia';
   return `<div class="pieza-config__elegida">
@@ -74,8 +41,23 @@ function piezaElegida(p) {
         <a class="pieza-config__modelo" href="/producto.html?id=${p.id}"><b>${esc(p.nombre)}</b></a>
         <small class="pieza-config__detalle">${tienda}${p.consumoW ? ` · ${p.consumoW} W` : ''}</small>
         ${p.conflicto ? `<small class="pieza-config__aviso">${icono('alerta', 13)} Revisa la compatibilidad</small>` : ''}
+        ${p.choques?.length ? `<small class="pieza-config__aviso">${icono('alerta', 13)} Otros usuarios tuvieron problemas con tu ${esc(p.choques[0].conNombre)}</small>` : ''}
       </div>
       <strong class="pieza-config__precio">${dinero(p.precio)}</strong>
+    </div>`;
+}
+
+// Categoría sin elegir: muestra la pieza que el servidor recomienda para lo ya elegido
+function vacia(c) {
+  const r = recomendadas.find((x) => x.categoria === c.codigo);
+  if (!r) return `<div class="pieza-config__vacia">Aún no elegiste ${esc(c.nombre.toLowerCase())}</div>`;
+  const p = r.pieza;
+  return `<div class="pieza-config__recomendada">
+      ${imagen(p.imagen, p.nombre, 'pieza-config__foto')}
+      <div><small class="pieza-config__etiqueta">${icono('varita', 13)} Recomendada para tu PC</small>
+        <a class="pieza-config__modelo" href="/producto.html?id=${p.id}"><b>${esc(p.nombre)}</b></a>
+        <small class="pieza-config__detalle">${dinero(p.precio)} · ${esc(r.razon)}</small></div>
+      <button class="boton boton--pequeno boton--violeta" data-agregar="${c.codigo}" data-id="${p.id}">${icono('mas', 15)} Agregar</button>
     </div>`;
 }
 
@@ -89,7 +71,7 @@ function fila(c) {
     <div class="pieza-config ${p?.conflicto ? 'pieza-config--conflicto' : ''}" data-cat="${c.codigo}">
       <div class="pieza-config__categoria">${imagen(c.imagenUrl, '', 'pieza-config__icono')}
         <div>${esc(c.nombre)}<small class="pieza-config__requisito">${c.obligatoria ? 'Necesaria' : 'Opcional'}</small></div></div>
-      ${p ? piezaElegida(p) : `<div class="pieza-config__vacia">Aún no elegiste ${esc(c.nombre.toLowerCase())}</div>`}
+      ${p ? piezaElegida(p) : vacia(c)}
       <div class="pieza-config__acciones">${botones}</div>
     </div>`;
 }
@@ -99,7 +81,7 @@ function pintarListas() {
   $('#perifericos').innerHTML = categorias.filter((c) => esPeriferico(c.codigo)).map(fila).join('');
 }
 
-// ---------- 3. Resumen lateral ----------
+// ---------- 2. Resumen lateral ----------
 // Estado general: mal (hay errores), ok (todo cumple) o pendiente (faltan piezas para revisar)
 function estadoGeneral(c) {
   const evaluadas = c.resultados.filter((x) => !x.omitida);
@@ -127,11 +109,7 @@ function cajaTotal(r) {
           <option value="juegos" ${uso === 'juegos' ? 'selected' : ''}>Juegos</option>
           <option value="trabajo" ${uso === 'trabajo' ? 'selected' : ''}>Trabajo y creación</option>
         </select></label>
-      <div class="fila">
-        <button class="boton boton--violeta resumen-armado__guardar" id="guardar">${icono('guardar', 16)} ${armadoEnEdicion() ? 'Guardar cambios' : 'Guardar'}</button>
-        <button class="boton boton--secundario" id="compartir" title="Copiar enlace">${icono('compartir', 16)}</button>
-      </div>
-      <a class="boton boton--secundario boton--ancho" href="/pedido.html">${icono('lista', 16)} Lista de compra</a>
+      <button class="boton boton--violeta boton--ancho" id="guardar">${icono('guardar', 16)} ${armadoEnEdicion() ? 'Guardar cambios' : 'Guardar'}</button>
     </div>`;
 }
 
@@ -146,12 +124,21 @@ function cajaPorTienda(porTienda) {
   return `<div class="caja"><h4 class="resumen-armado__titulo">Si compras por tienda</h4><div class="pila pila--chica texto texto--pequeno">${filas}</div></div>`;
 }
 
+// Combinaciones de mis piezas que otros usuarios comentaron (sale de la tabla incidentes)
+function cajaComentarios(combinaciones) {
+  if (!combinaciones?.length) return '';
+  const items = combinaciones
+    .map((c) => `<li class="resumen-armado__comentario"><b>${esc(c.pieza)}</b> con <b>${esc(c.con)}</b>: “${esc(c.descripcion)}” <small class="texto texto--tenue">— ${esc(c.usuario)}</small></li>`)
+    .join('');
+  return `<div class="aviso aviso--alerta"><h4 class="resumen-armado__titulo">Comentarios de otros usuarios</h4><ul class="resumen-armado__pendientes">${items}</ul></div>`;
+}
+
 function pintarResumen() {
   const r = resumen;
   const el = $('#resumen');
   if (!r?.piezas.length) {
     el.innerHTML = `<div class="caja caja--sombra caja--pila"><h3>Tu PC</h3>
-      <p class="texto texto--tenue">Empieza eligiendo un procesador o usa el asistente para armarlo automáticamente.</p>
+      <p class="texto texto--tenue">Empieza eligiendo un procesador o agrega la pieza recomendada de cada fila.</p>
       <button class="boton boton--ancho" data-elegir="CPU">${icono('chip')} Elegir procesador</button></div>`;
     return;
   }
@@ -160,6 +147,7 @@ function pintarResumen() {
     : '';
   el.innerHTML = `
     ${cajaTotal(r)}
+    ${cajaComentarios(r.combinaciones)}
     <div class="caja"><h4 class="resumen-armado__titulo">Compatibilidad</h4>${listaReglas(r.compatibilidad.resultados)}</div>
     ${pendientes}
     ${cajaPorTienda(r.porTienda)}`;
@@ -168,7 +156,6 @@ function pintarResumen() {
     actualizar();
   });
   $('#guardar').addEventListener('click', guardar);
-  $('#compartir').addEventListener('click', () => copiar(`${location.origin}/configurador.html?piezas=${r.ids.join(',')}`));
 }
 
 // Pide al servidor el resumen de las piezas elegidas y vuelve a pintar todo
@@ -177,7 +164,10 @@ async function actualizar() {
   const zona = $('.configurador');
   zona.classList.add('configurador--cargando');
   try {
-    resumen = ids.length ? await enviar('/configurador/resumen', { piezas: ids, uso }) : null;
+    [resumen, recomendadas] = await Promise.all([
+      ids.length ? enviar('/configurador/resumen', { piezas: ids, uso }) : null,
+      api(`/configurador/recomendaciones${consulta({ piezas: ids.join(',') })}`).catch(() => []),
+    ]);
     // Si alguna pieza guardada ya no existe, se quita del navegador
     if (resumen) {
       const validas = Object.fromEntries(resumen.piezas.map((p) => [p.categoria, p.id]));
@@ -192,13 +182,15 @@ async function actualizar() {
   pintarResumen();
 }
 
-// ---------- 4. Selector de piezas (ventana modal) ----------
+// ---------- 3. Selector de piezas (ventana modal) ----------
 function opcion(o, elegida) {
   return `<div class="opcion-pieza ${o.compatible ? '' : 'opcion-pieza--incompatible'} ${elegida ? 'opcion-pieza--elegida' : ''}">
       ${imagen(o.imagen, o.nombre, 'opcion-pieza__foto')}
       <div><b class="opcion-pieza__nombre">${esc(o.nombre)}</b>
+        ${o.recomendada ? `<span class="insignia insignia--amarilla">${icono('varita', 12)} Recomendada</span>` : ''}
         ${chips((o.destacados ?? []).slice(0, 3))}
-        ${o.motivo ? `<div class="opcion-pieza__motivo">${icono('alerta', 13)} ${esc(o.motivo)}</div>` : ''}</div>
+        ${o.motivo ? `<div class="opcion-pieza__motivo">${icono('alerta', 13)} ${esc(o.motivo)}</div>` : ''}
+        ${o.choques?.length ? `<div class="opcion-pieza__motivo">${icono('alerta', 13)} ${esc(o.choques[0].usuario)} comentó con tu ${esc(o.choques[0].conNombre)}: “${esc(o.choques[0].descripcion)}”</div>` : ''}</div>
       <div class="opcion-pieza__precio">${dinero(o.precio)}<small class="opcion-pieza__tienda">${o.tieneOfertas && o.tienda ? esc(o.tienda.nombre) : 'referencia'}</small></div>
       <button class="boton boton--pequeno opcion-pieza__boton ${o.compatible ? '' : 'boton--secundario'}" data-id="${o.id}">${elegida ? 'Elegida' : 'Elegir'}</button>
     </div>`;
@@ -212,7 +204,7 @@ async function elegir(codigo) {
     contenido: `
       <div class="selector-piezas__herramientas">
         <input class="selector-piezas__buscar" type="search" placeholder="Buscar modelo…" id="m-buscar">
-        <select class="formulario__corto" id="m-orden"><option value="precio">Menor precio</option><option value="precio_desc">Mayor precio</option><option value="rendimiento">Más rendimiento</option><option value="nombre">Nombre</option></select>
+        <select class="formulario__corto" id="m-orden"><option value="recomendado">Recomendadas</option><option value="precio">Menor precio</option><option value="precio_desc">Mayor precio</option><option value="rendimiento">Más rendimiento</option><option value="nombre">Nombre</option></select>
         <label class="formulario__casilla"><input type="checkbox" id="m-compat" checked> Solo compatibles</label>
       </div>
       ${c.queMirar ? `<p class="selector-piezas__consejo">${icono('info', 14)} ${esc(c.queMirar)}</p>` : ''}
@@ -230,7 +222,7 @@ async function elegir(codigo) {
       const soloCompat = campo('#m-compat').checked;
       const visibles = soloCompat ? opciones.filter((o) => o.compatible) : opciones;
       const vacio = `<div class="vacio">No hay opciones${soloCompat ? ' compatibles con lo que ya elegiste. Desmarca “Solo compatibles” para ver todas' : ''}.</div>`;
-      lista.innerHTML = (visibles.length ? visibles.map((o) => opcion(o, o.id === elegida)).join('') : vacio) + productosTienda(codigo, buscar);
+      lista.innerHTML = visibles.length ? visibles.map((o) => opcion(o, o.id === elegida)).join('') : vacio;
     } catch (e) {
       lista.innerHTML = `<div class="aviso aviso--error">${esc(e.message)}</div>`;
     }
@@ -248,7 +240,7 @@ async function elegir(codigo) {
   cargar();
 }
 
-// ---------- 5. Guardar en la cuenta ----------
+// ---------- 4. Guardar en la cuenta ----------
 async function guardarCambiosDeArmado(editando) {
   try {
     await actualizarApi(`/armados/${editando.id}/piezas`, { piezas: idsPc() }, 'PUT');
@@ -260,9 +252,47 @@ async function guardarCambiosDeArmado(editando) {
   }
 }
 
+// Antes de guardar se consulta la tabla incidentes (consulta 3): si dos piezas de este armado
+// tienen comentarios de otros usuarios, se muestran las piezas por las que conviene cambiar.
 async function guardar() {
   if (!usuario()) return irAIngresar();
-  // Si se está editando un armado (Borrador o Por corregir), solo se actualizan sus piezas
+  let revision = [];
+  try {
+    revision = await enviar('/armados/revisar', { piezas: idsPc() });
+  } catch {
+    revision = [];
+  }
+  if (!revision.length) return guardarArmado();
+  const m = modal({
+    titulo: 'Antes de guardar tu armado',
+    ancho: 760,
+    contenido: `<div class="incidentes">
+      <p class="texto texto--tenue">Otros usuarios comentaron problemas con ${revision.length} pieza(s) de tu armado al usarlas juntas.</p>
+      ${htmlRecomendaciones(revision, true)}
+      <div class="incidentes__acciones">
+        <button class="boton boton--secundario" data-cerrar>Seguir armando</button>
+        <button class="boton boton--violeta" id="guardar-igual">Guardar sin cambiar</button>
+      </div></div>`,
+  });
+  m.cuerpo.querySelector('#guardar-igual').addEventListener('click', () => {
+    m.cerrar();
+    guardarArmado();
+  });
+  // «Cambiar»: reemplaza la pieza en el armado del navegador y vuelve a revisar
+  m.cuerpo.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cambiar]');
+    if (!b) return;
+    const anterior = resumen.piezas.find((p) => p.id === Number(b.dataset.cambiar));
+    ponerEnPc(anterior.categoria, b.dataset.por);
+    m.cerrar();
+    aviso('Pieza cambiada');
+    await actualizar();
+    guardar();
+  });
+}
+
+async function guardarArmado() {
+  // Si se está editando un armado guardado, solo se actualizan sus piezas
   const editando = armadoEnEdicion();
   if (editando) return guardarCambiosDeArmado(editando);
 
@@ -287,16 +317,16 @@ async function guardar() {
   });
 }
 
-// ---------- 6. Eventos ----------
-mostrarAsistente(param('modo') === 'guiado');
-botonAsistente.addEventListener('click', () => mostrarAsistente(asistente.hidden));
-asistente.presupuesto.addEventListener('input', (e) => ($('#valor-presupuesto').textContent = dinero(e.target.value).replace('.00', '')));
-asistente.addEventListener('submit', armarConAsistente);
-
+// ---------- 5. Eventos ----------
 // Botones "Elegir", "Cambiar" y "Quitar" de las filas y del resumen
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-elegir]');
   if (el) return elegir(el.dataset.elegir);
+  const ag = e.target.closest('[data-agregar]');
+  if (ag) {
+    ponerEnPc(ag.dataset.agregar, ag.dataset.id);
+    return actualizar();
+  }
   const q = e.target.closest('[data-quitar]');
   if (q) {
     quitarDePc(q.dataset.quitar);
@@ -313,7 +343,7 @@ $('#vaciar').addEventListener('click', async () => {
 
 async function iniciar() {
   categorias = await api('/categorias').catch(() => []);
-  // ?piezas=1,2,3 (desde una configuración o un enlace compartido) reemplaza el armado actual
+  // ?piezas=1,2,3 reemplaza el armado actual
   const piezas = param('piezas');
   if (piezas) {
     try {

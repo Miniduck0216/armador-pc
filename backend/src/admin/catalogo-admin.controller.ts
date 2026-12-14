@@ -1,48 +1,27 @@
 import { BadRequestException, Body, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import { validarODetener } from '../comun/validar';
-import { ProcesadoresService } from '../procesadores/procesadores.service';
-import { ProcesadorDto } from '../procesadores/dto/procesador.dto';
 import { ComponentesService } from '../componentes/componentes.service';
+import { ReglasService } from '../reglas/reglas.service';
 import { ComponenteAdminDto } from '../componentes/dto/componente-admin.dto';
-import { CAMPOS_POR_CATEGORIA, CATEGORIAS_CON_SECCION_PROPIA } from '../componentes/campos-categoria';
+import { CAMPOS_POR_CATEGORIA } from '../componentes/campos-categoria';
 import { Componente } from '../componentes/componente.entity';
 import { ZonaAdmin } from './zona-admin';
 
-// Panel: CRUD de procesadores y del resto de componentes
-@ZonaAdmin('Catálogo', 'componentes.gestionar')
+// Panel: CRUD de componentes (todas las categorías)
+@ZonaAdmin('Catálogo')
 export class CatalogoAdminController {
   constructor(
-    private readonly procesadores: ProcesadoresService,
     private readonly componentes: ComponentesService,
+    private readonly reglas: ReglasService,
   ) {}
 
-  // ---- Procesadores (tienen su propia sección por la cantidad de datos) ----
-  @Get('procesadores')
-  async listaProcesadores() {
-    return (await this.procesadores.todos()).map(({ desglose: _d, ...p }) => p);
+  // Reglas de compatibilidad (solo lectura: se guardan en la tabla reglas_compatibilidad)
+  @Get('reglas')
+  reglasCompatibilidad() {
+    return this.reglas.listar();
   }
 
-  @Post('procesadores')
-  @ApiOperation({ summary: 'Crea un procesador (los puntajes se recalculan)' })
-  async crearProcesador(@Body() cuerpo: any) {
-    const creado = await this.procesadores.crear(await validarODetener(ProcesadorDto, cuerpo));
-    return { id: creado.id };
-  }
-
-  @Put('procesadores/:id')
-  async actualizarProcesador(@Param('id', ParseIntPipe) id: number, @Body() cuerpo: any) {
-    await this.procesadores.actualizar(id, await validarODetener(ProcesadorDto, cuerpo));
-    return { ok: true };
-  }
-
-  @Delete('procesadores/:id')
-  @HttpCode(204)
-  async eliminarProcesador(@Param('id', ParseIntPipe) id: number) {
-    await this.procesadores.eliminar(id);
-  }
-
-  // ---- Componentes (todas las categorías salvo procesadores) ----
   // Categorías para el desplegable y qué campos técnicos pide cada una
   @Get('catalogo/campos')
   async campos() {
@@ -53,7 +32,7 @@ export class CatalogoAdminController {
   @Get('catalogo')
   async catalogo(@Query('categoria') categoria?: string) {
     if (categoria && !/^[A-Z]{2,10}$/.test(categoria)) throw new BadRequestException('Categoría no válida');
-    const lista = (await this.componentes.listar(categoria || undefined)).filter((c) => !CATEGORIAS_CON_SECCION_PROPIA.includes(c.categoria.codigo));
+    const lista = (await this.componentes.listar(categoria || undefined));
     return lista.map((c: Componente) => ({
       id: c.id,
       nombre: c.nombre,

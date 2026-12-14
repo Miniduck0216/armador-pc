@@ -1,39 +1,12 @@
-// Encabezado, pie de página, buscador y bandeja de comparación comunes a todas las páginas
+// Encabezado, pie de página y buscador comunes a todas las páginas
 import '../styles.scss';
 import { api, enviar } from './api.js';
 import { icono } from './iconos.js';
 import { $, dinero, esc, imagen, retrasar } from './util.js';
-import { leerComparar, vaciarComparar, alternarComparar } from './estado.js';
 
 const MENU = [
-  {
-    texto: 'Armar PC',
-    clave: 'armar',
-    enlaces: [
-      ['/configurador.html', 'Configurador', 'Elige pieza por pieza con compatibilidad en vivo'],
-      ['/configurador.html?modo=guiado', 'Asistente por presupuesto', 'Dinos cuánto quieres gastar y te armamos uno'],
-      ['/configuraciones.html', 'Configuraciones recomendadas', 'Equipos listos para jugar, crear o trabajar'],
-    ],
-  },
-  {
-    texto: 'Componentes',
-    clave: 'componentes',
-    enlaces: [
-      ['/componentes.html', 'Biblioteca de componentes', 'Precios de tiendas de Ecuador'],
-      ['/comparar.html', 'Comparar componentes', 'Hasta 3 modelos lado a lado'],
-      ['/componentes.html?orden=bajada', 'Bajadas de precio', 'Lo que está más barato que de costumbre'],
-    ],
-  },
-  {
-    texto: 'Herramientas',
-    clave: 'herramientas',
-    enlaces: [
-      ['/herramientas.html#comprobador', 'Comprobador de compatibilidad', '¿Encajan tus piezas entre sí?'],
-      ['/herramientas.html#fuente', 'Calculadora de fuente', 'Cuántos vatios necesitas'],
-      ['/herramientas.html#refrigeracion', 'Calculadora de refrigeración', 'Aire o líquida, según tu procesador'],
-    ],
-  },
-  { texto: 'Guías', clave: 'guias', url: '/guias.html' },
+  { texto: 'Armar PC', clave: 'armar', url: '/configurador.html' },
+  { texto: 'Componentes', clave: 'componentes', url: '/componentes.html' },
 ];
 
 let usuarioActual = null;
@@ -71,10 +44,9 @@ function logo(modificador = '') {
 
 // Columnas del pie: [título, [[url, texto], ...]]
 const COLUMNAS_PIE = [
-  ['Armar', [['/configurador.html', 'Configurador'], ['/configurador.html?modo=guiado', 'Asistente por presupuesto'], ['/configuraciones.html', 'Configuraciones']]],
-  ['Componentes', [['/componentes.html', 'Biblioteca'], ['/comparar.html', 'Comparar'], ['/componentes.html?categoria=CPU', 'Procesadores'], ['/componentes.html?categoria=GPU', 'Tarjetas gráficas']]],
-  ['Herramientas', [['/herramientas.html#comprobador', 'Compatibilidad'], ['/herramientas.html#fuente', 'Fuente de poder'], ['/herramientas.html#refrigeracion', 'Refrigeración'], ['/guias.html', 'Guías']]],
-  ['Proyecto', [['/api/docs', 'Documentación de la API'], ['/cuenta.html', 'Mi cuenta'], ['/guia.html?slug=compatibilidad-antes-de-comprar', 'Cómo comprobamos la compatibilidad']]],
+  ['Armar', [['/configurador.html', 'Configurador'], ['/cuenta.html', 'Mis armados']]],
+  ['Componentes', [['/componentes.html', 'Biblioteca'], ['/componentes.html?categoria=CPU', 'Procesadores'], ['/componentes.html?categoria=GPU', 'Tarjetas gráficas']]],
+  ['Proyecto', [['/api/docs', 'Documentación de la API']]],
 ];
 
 function pie() {
@@ -89,9 +61,9 @@ function pie() {
       <div class="pie__columnas">
         <div class="pie__marca">
           ${logo()}
-          <p class="pie__lema">Arma tu PC con precios reales de Ecuador.</p>
+          <p class="pie__lema">Arma tu PC con piezas compatibles y comentarios de otros usuarios.</p>
           <div class="pie__barrita"></div>
-          <p class="pie__nota">Proyecto académico de Ingeniería Web · UDLA. Los precios son orientativos: confirma siempre en la tienda antes de comprar.</p>
+          <p class="pie__nota">Proyecto académico de Ingeniería Web · UDLA. Las tiendas y sus precios son de demostración.</p>
         </div>
         ${columnas}
       </div>
@@ -110,18 +82,12 @@ function pintarSesion(u) {
     return;
   }
   const inicial = esc(u.nombre?.[0]?.toUpperCase() ?? '?');
-  const nuevas = u.alertasNuevas;
   el.innerHTML = `
     ${u.esAdmin ? `<a class="campana" href="/admin.html" title="Administración">${icono('admin', 19)}</a>` : ''}
-    <a class="campana ${nuevas ? 'campana--nueva' : ''}" href="/cuenta.html#notificaciones" title="Notificaciones y alertas">
-      ${icono('campana', 19, 'campana__icono')}${nuevas ? `<span class="campana__globo">${nuevas}</span>` : ''}
-    </a>
     <div class="menu-usuario">
       <button type="button" class="menu-usuario__boton"><span class="avatar">${inicial}</span><span class="menu-usuario__nombre">${esc(u.nombre.split(' ')[0])}</span></button>
       <div class="menu-usuario__submenu">
-        <a class="menu-usuario__opcion" href="/cuenta.html">Mi cuenta<small class="menu-usuario__detalle">${esc(u.correo)}</small></a>
-        <a class="menu-usuario__opcion" href="/cuenta.html#armados">Mis armados</a>
-        <a class="menu-usuario__opcion" href="/cuenta.html#alertas">Alertas de precio</a>
+        <a class="menu-usuario__opcion" href="/cuenta.html">Mis armados<small class="menu-usuario__detalle">${esc(u.correo)}</small></a>
         ${u.esAdmin ? '<a class="menu-usuario__opcion" href="/admin.html">Panel de administración</a>' : ''}
         <a class="menu-usuario__opcion" href="#" data-salir>Cerrar sesión</a>
       </div>
@@ -165,40 +131,6 @@ function activarBuscador() {
   });
 }
 
-// Bandeja flotante "Comparar (2/3)" visible en todas las páginas
-function bandejaComparar() {
-  let el = $('#bandeja-comparar');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'bandeja-comparar';
-    el.className = 'bandeja-comparar';
-    document.body.append(el);
-  }
-  const c = leerComparar();
-  const visible = c.items.length > 0 && !location.pathname.startsWith('/comparar');
-  el.hidden = !visible;
-  document.body.classList.toggle('pagina--con-bandeja', visible);
-  if (!visible) return;
-  const items = c.items
-    .map(
-      (x) => `<span class="bandeja-comparar__item">${imagen(x.imagen, x.nombre, 'bandeja-comparar__foto')}<em class="bandeja-comparar__nombre">${esc(x.nombre)}</em>
-        <button class="bandeja-comparar__quitar" data-quitar="${x.id}" aria-label="Quitar">✕</button></span>`,
-    )
-    .join('');
-  const enlace = `/comparar.html?categoria=${c.categoria}&ids=${c.items.map((x) => x.id).join(',')}`;
-  el.innerHTML = `
-    <div class="contenedor bandeja-comparar__contenido">
-      <strong class="bandeja-comparar__titulo">${icono('comparar')} Comparar (${c.items.length}/3)</strong>
-      <div class="bandeja-comparar__items">${items}</div>
-      <button class="enlace bandeja-comparar__vaciar" data-vaciar>Vaciar</button>
-      <a class="boton boton--pequeno ${c.items.length < 2 ? 'boton--deshabilitado' : ''}" href="${enlace}">Comparar ahora</a>
-    </div>`;
-  el.querySelectorAll('[data-quitar]').forEach((b) =>
-    b.addEventListener('click', () => alternarComparar({ id: Number(b.dataset.quitar), categoria: c.categoria })),
-  );
-  el.querySelector('[data-vaciar]').addEventListener('click', vaciarComparar);
-}
-
 /**
  * Pinta encabezado y pie. Devuelve una promesa con el usuario (o null).
  * @param {string} activo clave del menú resaltado
@@ -215,8 +147,6 @@ export function montar(activo = '') {
 
   $('.barra__boton-menu').addEventListener('click', () => $('#menu-principal').classList.toggle('menu--abierto'));
   activarBuscador();
-  bandejaComparar();
-  window.addEventListener('comparar', bandejaComparar);
 
   return api('/auth/yo')
     .then(({ usuario }) => {

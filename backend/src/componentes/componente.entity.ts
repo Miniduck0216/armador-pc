@@ -1,6 +1,5 @@
-import { Column, Entity, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, Entity, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 import { Categoria } from '../categorias/categoria.entity';
-import { EspecificacionCpu } from '../procesadores/especificacion-cpu.entity';
 import { Oferta } from '../precios/entidades/oferta.entity';
 
 // Pieza de computadora. Las columnas técnicas son opcionales porque cada categoría
@@ -65,11 +64,7 @@ export class Componente {
   imagenCredito: string; // "Foto: autor · licencia · Wikimedia Commons"
 
   // Foto exacta del producto tomada de la tienda donde se encontró (tiene prioridad)
-  @Column({ nullable: true })
-  imagenTienda: string;
 
-  @Column({ nullable: true })
-  imagenTiendaOrigen: string; // nombre de la tienda de la que viene la foto
 
   // Texto que se usa para buscar el producto en las tiendas ("RTX 5070 Ti")
   @Column({ nullable: true })
@@ -83,9 +78,6 @@ export class Componente {
   categoria: Categoria;
 
   // Solo los procesadores tienen ficha técnica detallada
-  @OneToOne(() => EspecificacionCpu, (e) => e.componente)
-  especificacion: EspecificacionCpu;
-
   @OneToMany(() => Oferta, (o) => o.componente)
   ofertas: Oferta[];
 }

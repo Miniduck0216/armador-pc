@@ -19,4 +19,12 @@ export class IncidenteDto {
   @IsInt({ message: 'La pieza recomendada no es válida' })
   @Min(1, { message: 'La pieza recomendada no es válida' })
   recomendadoId?: number;
+
+  // Opcional: id del componente con el que pasó el problema (otra categoría)
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === null ? undefined : value))
+  @Type(() => Number)
+  @IsInt({ message: 'El componente con el que pasó no es válido' })
+  @Min(1, { message: 'El componente con el que pasó no es válido' })
+  conComponenteId?: number;
 }

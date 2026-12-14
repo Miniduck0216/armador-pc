@@ -13,7 +13,6 @@ const lado = (categoria, atributo) =>
 export default {
   titulo: 'Reglas de compatibilidad',
   icono: 'escudo',
-  permiso: 'reglas.ver',
 
   async html() {
     const lista = await api('/admin/reglas');

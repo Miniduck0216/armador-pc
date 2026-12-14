@@ -1,7 +1,8 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, JoinTable, ManyToMany, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
-import { Componente } from '../componentes/componente.entity';
-import { Rol } from './rol.entity';
-import { PermisoUsuario } from './permiso-usuario.entity';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
+// Solo hay dos roles: el administrador entra al panel; el usuario arma y guarda sus PC
+export const ROLES = ['admin', 'usuario'] as const;
+export type Rol = (typeof ROLES)[number];
 
 @Entity('usuarios')
 export class Usuario {
@@ -18,19 +19,9 @@ export class Usuario {
   @Column({ select: false })
   contrasenaHash: string;
 
-  // Llave foránea hacia la tabla roles (el rol trae sus permisos)
-  @ManyToOne(() => Rol, { eager: true, nullable: true })
-  @JoinColumn({ name: 'rolId' })
-  rol: Rol | null;
-
-  // Permisos agregados o quitados solo a esta persona (además de su rol)
-  @OneToMany(() => PermisoUsuario, (a) => a.usuario, { eager: true })
-  ajustesPermisos: PermisoUsuario[];
-
-  // Columna antigua donde el rol se guardaba como texto. Solo se lee una vez al
-  // arrancar para pasar esos usuarios a la tabla roles (ver RolesService.asegurar).
-  @Column({ name: 'rol', type: 'varchar', nullable: true, select: false })
-  rolAnterior: string | null;
+  // Admite vacío para que las cuentas antiguas sin rol no detengan el arranque (la semilla les pone "usuario")
+  @Column({ type: 'varchar', nullable: true, default: 'usuario' })
+  rol: Rol;
 
   @Column({ default: true })
   activo: boolean;
@@ -40,9 +31,4 @@ export class Usuario {
 
   @Column({ type: 'datetime', nullable: true })
   ultimoIngreso: Date;
-
-  // Procesadores u otras piezas marcadas como favoritas
-  @ManyToMany(() => Componente)
-  @JoinTable({ name: 'favoritos', joinColumn: { name: 'usuarioId' }, inverseJoinColumn: { name: 'componenteId' } })
-  favoritos: Componente[];
 }

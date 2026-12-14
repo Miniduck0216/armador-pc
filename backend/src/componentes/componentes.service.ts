@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Componente } from './componente.entity';
 import { Categoria } from '../categorias/categoria.entity';
-import { CAMPOS_POR_CATEGORIA, CATEGORIAS_CON_SECCION_PROPIA, COLUMNAS_TECNICAS } from './campos-categoria';
+import { CAMPOS_POR_CATEGORIA, COLUMNAS_TECNICAS } from './campos-categoria';
 import { ComponenteAdminDto } from './dto/componente-admin.dto';
 
 @Injectable()
@@ -26,7 +26,7 @@ export class ComponentesService {
   }
 
   async obtener(id: number) {
-    const componente = await this.repo.findOne({ where: { id }, relations: { especificacion: true } });
+    const componente = await this.repo.findOne({ where: { id } });
     if (!componente) throw new NotFoundException('Ese componente no existe');
     return componente;
   }
@@ -50,7 +50,7 @@ export class ComponentesService {
   // ---------- CRUD del panel ----------
 
   categoriasEditables() {
-    return this.categorias.find({ order: { orden: 'ASC' } }).then((l) => l.filter((c) => !CATEGORIAS_CON_SECCION_PROPIA.includes(c.codigo)));
+    return this.categorias.find({ order: { orden: 'ASC' } });
   }
 
   // Zócalos que existen en el catálogo de procesadores (para los desplegables)
@@ -95,9 +95,6 @@ export class ComponentesService {
   private async categoriaEditable(id: number) {
     const categoria = await this.categorias.findOneBy({ id });
     if (!categoria) throw new NotFoundException('Esa categoría no existe');
-    if (CATEGORIAS_CON_SECCION_PROPIA.includes(categoria.codigo)) {
-      throw new BadRequestException('Los procesadores se gestionan en su propia sección');
-    }
     return categoria;
   }
 
@@ -118,10 +115,7 @@ export class ComponentesService {
   }
 
   async actualizar(id: number, dto: ComponenteAdminDto) {
-    const actual = await this.obtener(id);
-    if (CATEGORIAS_CON_SECCION_PROPIA.includes(actual.categoria.codigo)) {
-      throw new BadRequestException('Los procesadores se gestionan en su propia sección');
-    }
+    await this.obtener(id);
     const categoria = await this.categoriaEditable(dto.categoriaId);
     await this.noDuplicado(categoria.id, dto.marca, dto.nombre, id);
     const tecnicos = await this.tecnicos(categoria.codigo, dto.tecnicos);
@@ -134,10 +128,7 @@ export class ComponentesService {
 
   // No se borra un componente que la gente ya usa en armados guardados
   async eliminar(id: number) {
-    const c = await this.obtener(id);
-    if (CATEGORIAS_CON_SECCION_PROPIA.includes(c.categoria.codigo)) {
-      throw new BadRequestException('Los procesadores se gestionan en su propia sección');
-    }
+    await this.obtener(id);
     const [{ total }] = await this.repo.manager.query('SELECT COUNT(*) AS total FROM armado_componentes WHERE componenteId = ?', [id]);
     if (Number(total) > 0) throw new BadRequestException(`No se puede eliminar: está en ${total} armado(s) guardado(s)`);
     await this.repo.delete(id);

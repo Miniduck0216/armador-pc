@@ -42,6 +42,12 @@
     color: $color-tenue;
   }
 
+  // Comentario de otro usuario sobre dos piezas del armado
+  &__comentario {
+    margin-bottom: 6px;
+    color: $color-texto;
+  }
+
   &__color {
     display: inline-block;
     margin-right: 6px;

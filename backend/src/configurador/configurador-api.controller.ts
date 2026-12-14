@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { validacionApi } from '../comun/validacion-api.pipe';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ConfiguradorService } from './configurador.service';
-import { OpcionesDto, ResumenDto, SugerirDto } from './dto/configurador.dto';
+import { OpcionesDto, ResumenDto } from './dto/configurador.dto';
 
 
 // API del configurador: la usa el JavaScript de la página /configurador
@@ -24,9 +24,9 @@ export class ConfiguradorApiController {
     return this.configurador.opciones(dto.categoria, ConfiguradorService.ids(dto.piezas), dto.buscar, dto.orden);
   }
 
-  @Get('sugerir')
-  @ApiOperation({ summary: 'Arma automáticamente el mejor equipo para un presupuesto' })
-  sugerir(@Query(validacionApi) dto: SugerirDto) {
-    return this.configurador.sugerir(dto.presupuesto, dto.uso, { sinGrafica: dto.sinGrafica });
+  @Get('recomendaciones')
+  @ApiOperation({ summary: 'La mejor pieza para cada categoría que falta, según lo ya elegido' })
+  recomendaciones(@Query('piezas') piezas?: string) {
+    return this.configurador.recomendaciones(ConfiguradorService.ids(piezas));
   }
 }

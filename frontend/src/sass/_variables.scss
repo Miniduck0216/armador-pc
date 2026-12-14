@@ -39,15 +39,14 @@ $color-claro-2: #cfd2ef;
 $color-claro-3: #b7bbdc;
 $color-claro-4: #9ea4cc;
 
-// Colores de cada estado del flujo de revisión: nombre → (fondo, texto).
-// Los usan los bloques estado-armado e historial-flujo.
-$colores-estado: (
-  'borrador': ($color-panel-2, $color-tenue),
-  'enviado': ($color-azul-claro, $color-azul),
-  'en_revision': ($color-violeta-claro, $color-violeta-2),
-  'aprobado': ($color-verde-claro, $color-verde-oscuro),
-  'por_corregir': ($color-naranja-claro, $color-naranja),
-  'rechazado': ($color-rojo-claro, $color-rojo-oscuro),
+// Colores de cada tipo de comentario (tabla incidentes): tipo → (fondo, texto).
+// Los usa el bloque incidentes con @each para crear un modificador por tipo.
+$colores-comentario: (
+  'falla': ($color-rojo-claro, $color-rojo-oscuro),
+  'inestabilidad': ($color-naranja-claro, $color-naranja),
+  'sobrecalentamiento': ($color-naranja-claro, $color-naranja),
+  'rendimiento': ($color-azul-claro, $color-azul),
+  'ruido': ($color-violeta-claro, $color-violeta-2),
 );
 
 // Fuentes

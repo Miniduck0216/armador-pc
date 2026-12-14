@@ -5,10 +5,7 @@ import { fileURLToPath } from 'node:url';
 const RAIZ = dirname(fileURLToPath(import.meta.url));
 
 // Cada página HTML es una entrada (sitio de varias páginas, sin framework)
-const PAGINAS = [
-  'index', 'componentes', 'producto', 'comparar', 'configurador', 'configuraciones', 'herramientas',
-  'guias', 'guia', 'ingresar', 'registro', 'cuenta', 'armado', 'pedido', 'compartido', 'accesorios', 'admin', '404',
-];
+const PAGINAS = ['index', 'componentes', 'producto', 'configurador', 'ingresar', 'registro', 'cuenta', 'armado', 'admin', '404'];
 
 // La API (backend NestJS) corre en el puerto 3000. En desarrollo, Vite reenvía /api allí,
 // así el navegador ve un solo origen y la cookie de sesión funciona sin configurar CORS.

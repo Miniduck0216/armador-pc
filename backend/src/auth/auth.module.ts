@@ -4,9 +4,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { LimiteIntentosService } from './limite-intentos.service';
 import { UsuariosModule } from '../usuarios/usuarios.module';
-import { AutenticadoGuard, PermisosGuard } from './guardias';
-import { PreciosModule } from '../precios/precios.module';
-import { NotificacionesModule } from '../notificaciones/notificaciones.module';
+import { AutenticadoGuard, SoloAdminGuard } from './guardias';
 
 const SECRETO = process.env.JWT_SECRETO || 'cambia-este-secreto-en-produccion';
 if (!process.env.JWT_SECRETO) {
@@ -18,12 +16,10 @@ if (!process.env.JWT_SECRETO) {
 @Module({
   imports: [
     UsuariosModule,
-    PreciosModule,
-    NotificacionesModule,
     JwtModule.register({ secret: SECRETO, signOptions: { expiresIn: '8h' } }),
   ],
-  providers: [AuthService, LimiteIntentosService, AutenticadoGuard, PermisosGuard],
+  providers: [AuthService, LimiteIntentosService, AutenticadoGuard, SoloAdminGuard],
   controllers: [AuthController],
-  exports: [AuthService, AutenticadoGuard, PermisosGuard, UsuariosModule],
+  exports: [AuthService, AutenticadoGuard, SoloAdminGuard, UsuariosModule],
 })
 export class AuthModule {}

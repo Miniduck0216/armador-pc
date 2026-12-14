@@ -16,6 +16,10 @@ export interface Campo {
 const FORMATOS = ['ATX', 'mATX', 'ITX'];
 
 export const CAMPOS_POR_CATEGORIA: Record<string, Campo[]> = {
+  CPU: [
+    { campo: 'zocalo', etiqueta: 'Zócalo', tipo: 'opcion', opciones: ['AM4', 'AM5', 'LGA1700', 'LGA1851'] },
+    { campo: 'tipoMemoria', etiqueta: 'Memoria que soporta', tipo: 'opcion', opciones: ['DDR4', 'DDR5', 'DDR4/DDR5'] },
+  ],
   PLACA: [
     { campo: 'zocalo', etiqueta: 'Zócalo', tipo: 'zocalo' },
     { campo: 'tipoMemoria', etiqueta: 'Tipo de memoria', tipo: 'opcion', opciones: ['DDR4', 'DDR5'] },
@@ -36,6 +40,3 @@ export const CAMPOS_POR_CATEGORIA: Record<string, Campo[]> = {
 
 // Todas las columnas técnicas posibles (las que no use la categoría se guardan vacías)
 export const COLUMNAS_TECNICAS = ['zocalo', 'tipoMemoria', 'formato', 'longitudMm', 'potenciaW', 'formatosSoportados', 'longitudMaxGpuMm', 'zocalosSoportados', 'capacidadTermicaW'];
-
-// Los procesadores tienen su propia sección con ficha técnica completa
-export const CATEGORIAS_CON_SECCION_PROPIA = ['CPU'];

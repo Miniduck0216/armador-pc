@@ -73,6 +73,30 @@
     color: $color-tenue;
   }
 
+  // Categoría sin elegir: la pieza que recomienda el servidor para lo ya elegido
+  &__recomendada {
+    display: grid;
+    grid-template-columns: 56px 1fr auto;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    border: 1px dashed $color-violeta-borde;
+    border-radius: $radio-chico;
+    background: $color-violeta-claro;
+    @include entrar(0.3s);
+
+    @include movil {
+      grid-template-columns: 48px 1fr;
+    }
+  }
+
+  &__etiqueta {
+    @extend %antetitulo-mini;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
   &__acciones {
     display: flex;
     gap: 6px;

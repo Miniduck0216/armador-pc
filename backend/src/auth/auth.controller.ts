@@ -7,24 +7,16 @@ import { LimiteIntentosService } from './limite-intentos.service';
 import { IngresoDto, RegistroDto } from './dto/auth.dto';
 import { validarFormulario } from '../comun/validar';
 import { Usuario } from '../usuarios/usuario.entity';
-import { AlertasService } from '../precios/alertas.service';
-import { NotificacionesService } from '../notificaciones/notificaciones.service';
-import { permisosDe } from '../usuarios/permisos';
 
 // Datos públicos del usuario (nunca se devuelve el resumen de la contraseña).
-// "permisos" le dice al frontend qué menús y botones mostrar; la seguridad real
-// la aplica el backend con PermisosGuard.
-export const publico = (u: Usuario) => {
-  const permisos = permisosDe(u);
-  return {
-    id: u.id,
-    nombre: u.nombre,
-    correo: u.correo,
-    rol: u.rol ? { id: u.rol.id, codigo: u.rol.codigo, nombre: u.rol.nombre } : null,
-    permisos,
-    esAdmin: permisos.includes('panel.ver'),
-  };
-};
+// "esAdmin" le dice al frontend si muestra el panel; la seguridad real la aplica SoloAdminGuard.
+export const publico = (u: Usuario) => ({
+  id: u.id,
+  nombre: u.nombre,
+  correo: u.correo,
+  rol: u.rol,
+  esAdmin: u.rol === 'admin',
+});
 
 @ApiTags('Autenticación')
 @Controller('api/auth')
@@ -33,18 +25,13 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly usuarios: UsuariosService,
     private readonly limite: LimiteIntentosService,
-    private readonly alertas: AlertasService,
-    private readonly notificaciones: NotificacionesService,
   ) {}
 
   @Get('yo')
   @ApiOperation({ summary: 'Usuario con sesión iniciada (o null)' })
-  async yo(@Req() req: Request) {
+  yo(@Req() req: Request) {
     const u: Usuario = req['usuario'];
-    if (!u) return { usuario: null };
-    // La campana suma las alertas de precio y los avisos del flujo de revisión
-    const nuevas = (await this.alertas.contarSinVer(u.id)) + (await this.notificaciones.contarSinVer(u.id));
-    return { usuario: { ...publico(u), alertasNuevas: nuevas } };
+    return { usuario: u ? publico(u) : null };
   }
 
   @Post('ingresar')

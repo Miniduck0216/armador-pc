@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
 
-export const ORDENES_PRODUCTO = ['relevancia', 'precio_asc', 'precio_desc', 'rendimiento', 'bajada', 'nombre'] as const;
+export const ORDENES_PRODUCTO = ['relevancia', 'precio_asc', 'precio_desc', 'rendimiento', 'nombre'] as const;
 
 // Filtros del catálogo: /api/componentes?categoria=GPU&marca=AMD,NVIDIA&precioMax=600&orden=precio_asc
 export class FiltrosProductoDto {

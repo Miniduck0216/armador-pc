@@ -1,3 +1,4 @@
+@use 'sass:list';
 @use '../variables' as *;
 @use '../mixins' as *;
 
@@ -53,6 +54,13 @@
     padding: 10px 12px;
     border-radius: $radio-chico;
     background: $color-rojo-claro;
+
+    // Un color por tipo de problema (mapa $colores-comentario)
+    @each $tipo, $colores in $colores-comentario {
+      &--#{$tipo} {
+        @include color(list.nth($colores, 1), list.nth($colores, 2));
+      }
+    }
 
     &--resuelto {
       background: $color-panel-2;

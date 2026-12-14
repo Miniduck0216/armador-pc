@@ -11,8 +11,9 @@ export const TIPOS_INCIDENTE = {
   ruido: 'Hace mucho ruido',
 } as const;
 
-// Incidente: lo que un usuario cuenta que le pasó con un componente
-// y por cuál pieza recomienda cambiarlo. Un usuario tiene un incidente por componente
+// Incidente: lo que un usuario cuenta que le pasó con un componente al usarlo junto
+// con otro (por ejemplo, una fuente que se apagaba con cierta tarjeta gráfica) y por
+// cuál pieza recomienda cambiarlo. Un usuario tiene un incidente por componente
 // (si vuelve a reportar, se actualiza el suyo).
 @Entity('incidentes')
 @Unique(['usuario', 'componente'])
@@ -27,6 +28,10 @@ export class Incidente {
   // Componente que tuvo el problema (columna componenteId)
   @ManyToOne(() => Componente, { eager: true, onDelete: 'CASCADE' })
   componente: Componente;
+
+  // Con qué otro componente pasó (columna conComponenteId, puede no tener)
+  @ManyToOne(() => Componente, { eager: true, nullable: true, onDelete: 'SET NULL' })
+  conComponente: Componente | null;
 
   @Column()
   tipo: string;
