@@ -1,0 +1,52 @@
+erDiagram
+    categorias ||--o{ componentes : "categoriaId"
+    componentes ||--o{ ofertas : "componenteId"
+    tiendas ||--o{ ofertas : "tiendaId"
+    usuarios ||--o{ armados : "usuarioId"
+    armados ||--o{ armado_componentes : "armadoId"
+    componentes ||--o{ armado_componentes : "componenteId"
+    usuarios ||--o{ incidentes : "usuarioId"
+    componentes ||--o{ incidentes : "componenteId (falló)"
+    componentes |o--o{ incidentes : "conComponenteId (con cuál)"
+    componentes |o--o{ incidentes : "recomendadoId (recomendada)"
+    reglas_compatibilidad }o..o{ componentes : "compara valores (zocalo, tipoMemoria...)"
+
+    categorias { int id PK
+      string codigo
+      string nombre }
+    componentes { int id PK
+      int categoriaId FK
+      string nombre
+      string zocalo
+      string tipoMemoria
+      int consumoW
+      int puntajeRendimiento }
+    tiendas { int id PK
+      string nombre }
+    ofertas { int id PK
+      int componenteId FK
+      int tiendaId FK
+      decimal precio
+      bool enStock }
+    usuarios { int id PK
+      string correo
+      string rol }
+    armados { int id PK
+      int usuarioId FK
+      string nombre
+      bool esCompatible }
+    armado_componentes { int armadoId FK
+      int componenteId FK }
+    incidentes { int id PK
+      int componenteId FK
+      int conComponenteId FK
+      int recomendadoId FK
+      int usuarioId FK
+      string tipo
+      string descripcion }
+    reglas_compatibilidad { int id PK
+      string categoriaOrigen
+      string atributoOrigen
+      string categoriaDestino
+      string atributoDestino
+      string tipo }
