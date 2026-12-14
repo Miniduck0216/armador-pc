@@ -350,6 +350,8 @@ async function iniciar() {
     try {
       const r = await enviar('/configurador/resumen', { piezas: piezas.split(',').map(Number).filter(Boolean) });
       guardarPc(Object.fromEntries(r.piezas.map((p) => [p.categoria, p.id])));
+      terminarEdicion(); // el armado del enlace reemplaza al que se estaba editando
+      $('#aviso-edicion').hidden = true;
     } catch {
       aviso('No se pudo cargar el armado del enlace', 'error');
     }

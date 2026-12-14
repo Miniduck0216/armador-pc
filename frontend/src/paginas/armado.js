@@ -1,5 +1,5 @@
 import { montar } from '../js/layout.js';
-import { $, actualizar, api, aviso, borrar, confirmar, dinero, empezarEdicion, errorEn, esc, fecha, guardarPc, icono, irAIngresar, param } from '../js/util.js';
+import { $, actualizar, api, aviso, borrar, confirmar, dinero, empezarEdicion, errorEn, esc, fecha, guardarPc, icono, irAIngresar, param, terminarEdicion } from '../js/util.js';
 import { estadoCompatibilidad, listaPiezas } from '../js/tarjetas.js';
 import { htmlRecomendaciones } from '../js/incidentes.js';
 
@@ -69,6 +69,7 @@ async function iniciar() {
   const abrirConfigurador = (editar) => {
     guardarPc(Object.fromEntries(r.piezas.map((p) => [p.categoria, p.id])));
     if (editar) empezarEdicion(a.id, a.nombre); // al guardar se actualiza este mismo armado
+    else terminarEdicion(); // si no, al guardar se sobrescribiría el armado que se estaba editando
     location.href = '/configurador.html';
   };
   $('#abrir').addEventListener('click', () => abrirConfigurador(false));
