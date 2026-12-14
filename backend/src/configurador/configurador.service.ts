@@ -1,12 +1,11 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { Componente } from '../componentes/componente.entity';
-import { ComponentesService } from '../componentes/componentes.service';
-import { CategoriasService } from '../categorias/categorias.service';
-import { PreciosService, ResumenPrecio } from '../precios/precios.service';
-import { ReglasService } from '../reglas/reglas.service';
-import { CompatibilidadService } from './compatibilidad.service';
+import { Componente } from '../catalogo/componente.entity';
+import { ComponentesService } from '../catalogo/componentes.service';
+import { CategoriasService } from '../catalogo/categorias.service';
+import { PreciosService, ResumenPrecio } from '../catalogo/precios.service';
+import { ReglasService, CompatibilidadService } from './compatibilidad.service';
 import { RendimientoService, Uso } from './rendimiento.service';
-import { destacados } from '../productos/productos.service';
+import { destacados } from '../catalogo/productos.service';
 import { Choque, IncidentesService } from '../incidentes/incidentes.service';
 
 export interface PiezaResumen {
@@ -236,4 +235,3 @@ export class ConfiguradorService {
     return Math.round(n * 100) / 100;
   }
 }
-

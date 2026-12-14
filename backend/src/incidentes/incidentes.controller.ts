@@ -1,10 +1,10 @@
 import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { IncidentesService } from './incidentes.service';
-import { IncidenteDto } from './dto/incidente.dto';
-import { AutenticadoGuard, UsuarioActual } from '../auth/guardias';
+import { IncidenteDto } from './incidente.dto';
+import { AutenticadoGuard, UsuarioActual } from '../usuarios/sesion';
 import { Usuario } from '../usuarios/usuario.entity';
-import { validarODetener } from '../comun/validar';
+import { validarODetener } from '../comun';
 
 // Incidentes que reportan los usuarios desde la ficha de un componente
 @ApiTags('Incidentes')

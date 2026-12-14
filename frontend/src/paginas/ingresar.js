@@ -1,6 +1,5 @@
 import { montar } from '../js/layout.js';
-import { enviar } from '../js/api.js';
-import { $ } from '../js/util.js';
+import { $, enviar } from '../js/util.js';
 import { botonCargando, destino, mostrarError, prepararAcceso, salirConExito } from './acceso.js';
 
 montar('').then((u) => u && location.replace(destino()));

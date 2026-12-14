@@ -1,7 +1,24 @@
 import { Injectable } from '@nestjs/common';
-import { Componente } from '../componentes/componente.entity';
-import { ReglasService } from '../reglas/reglas.service';
-import { ReglaCompatibilidad } from '../reglas/regla-compatibilidad.entity';
+import { Componente } from '../catalogo/componente.entity';
+import { ReglaCompatibilidad } from './regla.entity';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+// Lee la tabla reglas_compatibilidad
+@Injectable()
+export class ReglasService {
+  constructor(
+    @InjectRepository(ReglaCompatibilidad) private readonly repo: Repository<ReglaCompatibilidad>,
+  ) {}
+
+  listarActivas() {
+    return this.repo.find({ where: { activa: true } });
+  }
+
+  listar() {
+    return this.repo.find();
+  }
+}
 
 export interface ResultadoRegla {
   regla: string;

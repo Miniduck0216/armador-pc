@@ -1,7 +1,5 @@
 import { montar } from '../js/layout.js';
-import { api, consulta } from '../js/api.js';
-import { icono } from '../js/iconos.js';
-import { $, cargando, errorEn, esc, retrasar } from '../js/util.js';
+import { $, api, cargando, consulta, errorEn, esc, icono, retrasar } from '../js/util.js';
 import { activarTarjetas, mosaicoCategoria, tarjetaProducto } from '../js/tarjetas.js';
 
 montar('componentes');

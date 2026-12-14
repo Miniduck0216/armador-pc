@@ -1,12 +1,9 @@
-// Ficha de un componente: precio en cada tienda, especificaciones y comentarios de otros usuarios
 import { montar } from '../js/layout.js';
-import { api } from '../js/api.js';
-import { icono } from '../js/iconos.js';
-import { $, aviso, dinero, errorEn, esc, imagen, insigniaGama, param, tabla } from '../js/util.js';
+import { $, api, aviso, dinero, errorEn, esc, icono, imagen, insigniaGama, leerPc, param, ponerEnPc, tabla } from '../js/util.js';
 import { activarTarjetas, chips, tarjetaProducto } from '../js/tarjetas.js';
-import { leerPc, ponerEnPc } from '../js/estado.js';
 import { bloqueIncidentes, pedirIncidente } from '../js/incidentes.js';
 
+// Ficha de un componente: precio en cada tienda, especificaciones y comentarios de otros usuarios
 const sesion = montar('componentes');
 const id = Number(param('id'));
 

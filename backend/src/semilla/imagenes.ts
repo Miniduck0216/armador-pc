@@ -1,3 +1,5 @@
+
+
 // Fotos reales con licencia libre, tomadas de Wikimedia Commons.
 // Se enlazan con Special:FilePath, que redirige siempre al archivo correcto.
 // Cuando una tienda devuelve la foto exacta del producto, esa foto tiene prioridad.

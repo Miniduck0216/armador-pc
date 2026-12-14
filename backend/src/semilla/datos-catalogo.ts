@@ -1,7 +1,7 @@
-import { Componente } from '../componentes/componente.entity';
-import { Categoria } from '../categorias/categoria.entity';
-import { ReglaCompatibilidad } from '../reglas/regla-compatibilidad.entity';
-import { Tienda } from '../precios/entidades/tienda.entity';
+import { Componente } from '../catalogo/componente.entity';
+import { Categoria } from '../catalogo/categoria.entity';
+import { ReglaCompatibilidad } from '../configurador/regla.entity';
+import { Tienda } from '../catalogo/oferta.entity';
 
 // ---------------------------------------------------------------------------
 // Datos iniciales del catálogo. Precios de referencia en dólares y valores

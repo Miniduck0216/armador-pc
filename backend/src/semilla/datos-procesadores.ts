@@ -1,3 +1,5 @@
+
+
 // Procesadores del catálogo. Especificaciones de fabricante; precios referenciales en dólares.
 // El puntaje (0-100) resume su rendimiento frente al resto del catálogo.
 export const PROCESADORES = [

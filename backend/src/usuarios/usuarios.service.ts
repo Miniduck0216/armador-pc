@@ -1,7 +1,7 @@
+import * as bcrypt from 'bcryptjs';
 import { ConflictException, Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import * as bcrypt from 'bcryptjs';
 import { Rol, Usuario } from './usuario.entity';
 
 @Injectable()

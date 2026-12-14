@@ -1,9 +1,7 @@
-// Mis armados: los PC que guardó el usuario, con el precio de hoy y si alguna combinación tiene comentarios
 import { montar } from '../js/layout.js';
-import { api, borrar, enviar, irAIngresar } from '../js/api.js';
-import { icono } from '../js/iconos.js';
-import { $, aviso, confirmar, dinero, errorEn, esc, fecha, tabla } from '../js/util.js';
+import { $, api, aviso, borrar, confirmar, dinero, enviar, errorEn, esc, fecha, icono, irAIngresar, tabla } from '../js/util.js';
 
+// Mis armados: los PC que guardó el usuario, con el precio de hoy y si alguna combinación tiene comentarios
 const sesion = montar('');
 
 // Cambio de precio de un armado desde que se guardó (▼ verde si bajó)

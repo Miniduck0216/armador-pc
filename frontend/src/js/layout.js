@@ -1,9 +1,8 @@
-// Encabezado, pie de página y buscador comunes a todas las páginas
 import '../styles.scss';
-import { api, enviar } from './api.js';
-import { icono } from './iconos.js';
-import { $, dinero, esc, imagen, retrasar } from './util.js';
+import { api, enviar } from './util.js';
+import { $, dinero, esc, icono, imagen, retrasar } from './util.js';
 
+// Encabezado, pie de página y buscador comunes a todas las páginas
 const MENU = [
   { texto: 'Armar PC', clave: 'armar', url: '/configurador.html' },
   { texto: 'Componentes', clave: 'componentes', url: '/componentes.html' },

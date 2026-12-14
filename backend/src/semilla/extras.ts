@@ -1,4 +1,4 @@
-import { Componente } from '../componentes/componente.entity';
+import { Componente } from '../catalogo/componente.entity';
 import { FOTOS, FOTO_CATEGORIA, Foto } from './imagenes';
 
 // Texto con el que se busca cada componente en las tiendas (si falta, se usa el nombre)

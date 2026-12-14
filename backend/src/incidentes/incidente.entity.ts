@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, ManyToOne, PrimaryGeneratedColumn, Unique } from 'typeorm';
-import { Componente } from '../componentes/componente.entity';
+import { Componente } from '../catalogo/componente.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 
 // Tipos de problema que puede reportar un usuario (los mismos valida el DTO)

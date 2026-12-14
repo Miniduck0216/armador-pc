@@ -1,18 +1,18 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { ReglaCompatibilidad } from './regla.entity';
 import { ConfiguradorService } from './configurador.service';
-import { CompatibilidadService } from './compatibilidad.service';
+import { CompatibilidadService, ReglasService } from './compatibilidad.service';
 import { RendimientoService } from './rendimiento.service';
-import { ConfiguradorApiController } from './configurador-api.controller';
-import { ComponentesModule } from '../componentes/componentes.module';
-import { CategoriasModule } from '../categorias/categorias.module';
-import { PreciosModule } from '../precios/precios.module';
-import { ReglasModule } from '../reglas/reglas.module';
+import { ConfiguradorController } from './configurador.controller';
+import { CatalogoModule } from '../catalogo/catalogo.module';
 import { IncidentesModule } from '../incidentes/incidentes.module';
 
+// Core: reglas de compatibilidad, resumen del armado y recomendaciones en vivo
 @Module({
-  imports: [ComponentesModule, CategoriasModule, PreciosModule, ReglasModule, IncidentesModule],
-  providers: [ConfiguradorService, CompatibilidadService, RendimientoService],
-  controllers: [ConfiguradorApiController],
-  exports: [ConfiguradorService],
+  imports: [TypeOrmModule.forFeature([ReglaCompatibilidad]), CatalogoModule, IncidentesModule],
+  providers: [ConfiguradorService, CompatibilidadService, ReglasService, RendimientoService],
+  controllers: [ConfiguradorController],
+  exports: [ConfiguradorService, ReglasService, TypeOrmModule],
 })
 export class ConfiguradorModule {}

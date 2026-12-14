@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Armado } from './armado.entity';
 import { Usuario } from '../usuarios/usuario.entity';
-import { Componente } from '../componentes/componente.entity';
+import { Componente } from '../catalogo/componente.entity';
 import { ConfiguradorService } from '../configurador/configurador.service';
 import { IncidentesService } from '../incidentes/incidentes.service';
 

@@ -2,9 +2,9 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { Incidente, TIPOS_INCIDENTE } from './incidente.entity';
-import { IncidenteDto } from './dto/incidente.dto';
-import { Componente } from '../componentes/componente.entity';
-import { ComponentesService } from '../componentes/componentes.service';
+import { IncidenteDto } from './incidente.dto';
+import { Componente } from '../catalogo/componente.entity';
+import { ComponentesService } from '../catalogo/componentes.service';
 import { Usuario } from '../usuarios/usuario.entity';
 
 const marcas = (n: number) => Array(n).fill('?').join(', ');

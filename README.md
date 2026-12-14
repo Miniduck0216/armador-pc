@@ -22,26 +22,25 @@ armador-pc/
 │   ├── consultas-compatibilidad.sql  # las consultas del core para probar en DB Browser
 │   └── src/
 │       ├── main.ts                   # arranca NestJS y sirve el frontend compilado
-│       ├── configurador/             # CORE: compatibilidad, recomendaciones y rendimiento
+│       ├── app.module.ts             # junta los 6 módulos
+│       ├── comun.ts                  # validación y forma de los errores
+│       ├── configurador/             # CORE: reglas de compatibilidad, recomendaciones y rendimiento
 │       ├── incidentes/               # CORE: comentarios de usuarios entre dos piezas
-│       ├── armados/                  # cada módulo tiene la misma forma:
+│       ├── armados/                  # armados guardados; cada módulo tiene la misma forma:
 │       │   ├── armado.entity.ts      #   MODELO: la tabla (TypeORM)
 │       │   ├── armados.service.ts    #   MODELO: reglas del negocio
 │       │   └── armados.controller.ts #   CONTROLADOR: rutas /api/armados
-│       ├── componentes/ categorias/  # catálogo de piezas
-│       ├── reglas/                   # tabla reglas_compatibilidad
-│       ├── precios/                  # tiendas y ofertas
-│       ├── productos/                # biblioteca y ficha de cada pieza
-│       ├── usuarios/ auth/           # cuentas, sesión y guardias
-│       ├── admin/                    # panel: un controlador por sección
+│       ├── catalogo/                 # categorías, componentes, tiendas y ofertas
+│       ├── usuarios/                 # cuentas, inicio de sesión y guardias
+│       ├── admin/                    # panel: un solo controlador (zona solo admin)
 │       └── semilla/                  # datos de prueba
 ├── frontend/                         # VISTA (puerto 5173 en desarrollo)
 │   ├── *.html                        # inicio, componentes, producto, configurador, armado, cuenta, admin…
 │   └── src/
 │       ├── styles.scss               # solo junta las partes de Sass
 │       ├── sass/                     # variables, mixins, base y un archivo por bloque BEM
-│       ├── js/                       # piezas comunes: api, layout, tarjetas, incidentes…
-│       └── paginas/                  # JS de cada página (admin/ con una sección por archivo)
+│       ├── js/                       # util (api, formato, iconos, estado), layout, tarjetas, incidentes
+│       └── paginas/                  # JS de cada página (admin.js tiene todo el panel)
 ├── package.json                      # corre backend y frontend a la vez
 └── render.yaml
 ```

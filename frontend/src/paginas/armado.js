@@ -1,15 +1,10 @@
-// Detalle de un armado guardado: piezas, precio de hoy, compatibilidad y
-// los comentarios de otros usuarios sobre las combinaciones que tiene (consulta 3).
 import { montar } from '../js/layout.js';
-import { actualizar, api, borrar, irAIngresar } from '../js/api.js';
-import { icono } from '../js/iconos.js';
-import { $, aviso, confirmar, dinero, errorEn, esc, fecha, param } from '../js/util.js';
-import { estadoCompatibilidad } from '../js/compatibilidad.js';
-import { guardarPc } from '../js/estado.js';
-import { empezarEdicion } from '../js/edicion.js';
-import { listaPiezas } from '../js/tarjetas.js';
+import { $, actualizar, api, aviso, borrar, confirmar, dinero, empezarEdicion, errorEn, esc, fecha, guardarPc, icono, irAIngresar, param } from '../js/util.js';
+import { estadoCompatibilidad, listaPiezas } from '../js/tarjetas.js';
 import { htmlRecomendaciones } from '../js/incidentes.js';
 
+// Detalle de un armado guardado: piezas, precio de hoy, compatibilidad y
+// los comentarios de otros usuarios sobre las combinaciones que tiene (consulta 3).
 montar('armar');
 
 // Armado que se está mostrando (lo usan los botones «Cambiar» de las recomendaciones)

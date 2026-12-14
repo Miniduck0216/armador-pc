@@ -1,21 +1,13 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { CategoriasModule } from './categorias/categorias.module';
-import { ComponentesModule } from './componentes/componentes.module';
-import { ReglasModule } from './reglas/reglas.module';
-import { ArmadosModule } from './armados/armados.module';
-import { IncidentesModule } from './incidentes/incidentes.module';
-import { SemillaModule } from './semilla/semilla.module';
 import { UsuariosModule } from './usuarios/usuarios.module';
-import { AuthModule } from './auth/auth.module';
-import { PreciosModule } from './precios/precios.module';
-import { ProductosModule } from './productos/productos.module';
+import { CatalogoModule } from './catalogo/catalogo.module';
 import { ConfiguradorModule } from './configurador/configurador.module';
-import { UsuarioActualMiddleware } from './auth/usuario-actual.middleware';
-import { CatalogoAdminController } from './admin/catalogo-admin.controller';
-import { UsuariosAdminController } from './admin/usuarios-admin.controller';
-import { IncidentesAdminController } from './admin/incidentes-admin.controller';
-import { InicioController } from './inicio.controller';
+import { IncidentesModule } from './incidentes/incidentes.module';
+import { ArmadosModule } from './armados/armados.module';
+import { SemillaModule } from './semilla/semilla.module';
+import { UsuarioActualMiddleware } from './usuarios/sesion';
+import { AdminController } from './admin/admin.controller';
 
 @Module({
   imports: [
@@ -26,25 +18,14 @@ import { InicioController } from './inicio.controller';
       autoLoadEntities: true,
       synchronize: true, // crea y actualiza las tablas automáticamente (solo para desarrollo)
     }),
-    UsuariosModule,
-    AuthModule,
-    CategoriasModule,
-    ComponentesModule,
-    ReglasModule,
-    PreciosModule,
-    ProductosModule,
-    IncidentesModule,
-    ConfiguradorModule,
-    ArmadosModule,
-    SemillaModule,
+    UsuariosModule, // cuentas y sesión
+    CatalogoModule, // categorías, componentes y ofertas
+    ConfiguradorModule, // core: reglas de compatibilidad y recomendaciones
+    IncidentesModule, // comentarios entre dos piezas
+    ArmadosModule, // armados guardados
+    SemillaModule, // datos de prueba al arrancar
   ],
-  controllers: [
-    InicioController,
-    // Panel de administración: un controlador por sección
-    CatalogoAdminController,
-    UsuariosAdminController,
-    IncidentesAdminController,
-  ],
+  controllers: [AdminController], // panel de administración
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {

@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ArmadosService } from './armados.service';
-import { AutenticadoGuard, UsuarioActual } from '../auth/guardias';
+import { AutenticadoGuard, UsuarioActual } from '../usuarios/sesion';
 import { Usuario } from '../usuarios/usuario.entity';
 import { ConfiguradorService } from '../configurador/configurador.service';
 

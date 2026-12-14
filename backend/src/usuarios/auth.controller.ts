@@ -1,0 +1,78 @@
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpException, HttpStatus, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Request, Response } from 'express';
+import { AuthService, LimiteIntentosService } from './auth.service';
+import { UsuariosService } from './usuarios.service';
+import { IngresoDto, RegistroDto } from './auth.dto';
+import { validarFormulario } from '../comun';
+import { Usuario } from './usuario.entity';
+
+// Datos públicos del usuario (nunca se devuelve el resumen de la contraseña).
+// "esAdmin" le dice al frontend si muestra el panel; la seguridad real la aplica SoloAdminGuard.
+export const publico = (u: Usuario) => ({
+  id: u.id,
+  nombre: u.nombre,
+  correo: u.correo,
+  rol: u.rol,
+  esAdmin: u.rol === 'admin',
+});
+
+@ApiTags('Autenticación')
+@Controller('api/auth')
+export class AuthController {
+  constructor(
+    private readonly auth: AuthService,
+    private readonly usuarios: UsuariosService,
+    private readonly limite: LimiteIntentosService,
+  ) {}
+
+  @Get('yo')
+  @ApiOperation({ summary: 'Usuario con sesión iniciada (o null)' })
+  yo(@Req() req: Request) {
+    const u: Usuario = req['usuario'];
+    return { usuario: u ? publico(u) : null };
+  }
+
+  @Post('ingresar')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Inicia sesión y deja la cookie "sesion"' })
+  async ingresar(@Body() cuerpo: IngresoDto, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const { dto, errores } = await validarFormulario(IngresoDto, cuerpo);
+    if (errores.length) throw new BadRequestException(errores[0]);
+
+    const ip = req.ip ?? 'desconocida';
+    const minutos = this.limite.minutosRestantes(dto.correo, ip);
+    if (minutos > 0) {
+      throw new HttpException(`Demasiados intentos fallidos. Intenta de nuevo en ${minutos} minuto(s).`, HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    const usuario = await this.usuarios.verificarCredenciales(dto.correo, dto.contrasena);
+    if (!usuario) {
+      const quedan = this.limite.registrarFallo(dto.correo, ip);
+      const aviso = quedan > 0 ? ` Te quedan ${quedan} intento(s).` : ' Tu ingreso quedó bloqueado por 5 minutos.';
+      throw new UnauthorizedException('Correo o contraseña incorrectos.' + aviso);
+    }
+    this.limite.limpiar(dto.correo, ip);
+    this.auth.iniciarSesion(res, usuario);
+    return { usuario: publico(usuario) };
+  }
+
+  @Post('registro')
+  @ApiOperation({ summary: 'Crea una cuenta e inicia sesión' })
+  async registrar(@Body() cuerpo: RegistroDto, @Res({ passthrough: true }) res: Response) {
+    const { dto, errores } = await validarFormulario(RegistroDto, cuerpo);
+    if (!errores.length && dto.contrasena !== dto.confirmar) errores.push('Las contraseñas no coinciden');
+    if (errores.length) throw new BadRequestException(errores[0]);
+    const usuario = await this.usuarios.crear(dto.nombre, dto.correo, dto.contrasena);
+    this.auth.iniciarSesion(res, usuario);
+    return { usuario: publico(usuario) };
+  }
+
+  @Post('salir')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Cierra la sesión' })
+  salir(@Res({ passthrough: true }) res: Response) {
+    this.auth.cerrarSesion(res);
+    return { ok: true };
+  }
+}

@@ -1,3 +1,5 @@
+
+
 // Comentarios de prueba: lo que "reportaron" otros usuarios al usar una pieza junto con otra.
 // Para cada componente del catálogo se elige una pieza de otra categoría que encaje con él
 // y se escribe uno de estos textos ({otro} se cambia por el nombre de esa pieza).

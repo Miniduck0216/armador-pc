@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Componente } from '../componentes/componente.entity';
+import { Componente } from '../catalogo/componente.entity';
 
 export type Uso = 'juegos' | 'trabajo';
 

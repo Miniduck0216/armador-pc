@@ -1,10 +1,8 @@
-// Comentarios (tabla incidentes): lo que los usuarios cuentan que pasó con un componente
-// al usarlo junto con otro, y los reemplazos que el sistema recomienda al guardar un armado.
-import { api, enviar, irAIngresar } from './api.js';
-import { icono } from './iconos.js';
-import { aviso, dinero, errorFormulario, esc, fecha, imagen, modal } from './util.js';
+import { api, aviso, dinero, enviar, errorFormulario, esc, fecha, icono, imagen, irAIngresar, modal } from './util.js';
 import { usuario } from './layout.js';
 
+// Comentarios (tabla incidentes): lo que los usuarios cuentan que pasó con un componente
+// al usarlo junto con otro, y los reemplazos que el sistema recomienda al guardar un armado.
 // Mismos tipos que el backend (incidente.entity.ts)
 export const TIPOS = {
   falla: 'Dejó de funcionar',

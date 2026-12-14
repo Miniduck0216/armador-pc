@@ -1,12 +1,12 @@
 import 'dotenv/config'; // lee backend/.env antes que todo lo demás
 import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { existsSync } from 'fs';
 import { join } from 'path';
-import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
-import { FiltroErrores } from './auth/filtro-errores.filter';
+import { FiltroErrores } from './comun';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);

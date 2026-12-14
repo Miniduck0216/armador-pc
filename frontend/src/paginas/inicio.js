@@ -1,7 +1,5 @@
 import { montar } from '../js/layout.js';
-import { api } from '../js/api.js';
-import { icono } from '../js/iconos.js';
-import { $, errorEn } from '../js/util.js';
+import { $, api, errorEn, icono } from '../js/util.js';
 import { mosaicoCategoria } from '../js/tarjetas.js';
 
 montar('');

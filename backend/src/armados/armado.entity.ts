@@ -1,5 +1,5 @@
 import { Column, CreateDateColumn, Entity, JoinTable, ManyToMany, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { Componente } from '../componentes/componente.entity';
+import { Componente } from '../catalogo/componente.entity';
 import { Usuario } from '../usuarios/usuario.entity';
 
 @Entity('armados')

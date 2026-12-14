@@ -1,17 +1,12 @@
+import { montar, usuario } from '../js/layout.js';
+import { $, actualizar as actualizarApi, api, armadoEnEdicion, aviso, confirmar, consulta, dinero, enviar, esc, guardarPc, icono, idsPc, imagen, irAIngresar, leerPc, modal, param, ponerEnPc, quitarDePc, retrasar, terminarEdicion } from '../js/util.js';
+import { chips, estadoCompatibilidad, listaReglas } from '../js/tarjetas.js';
+import { htmlRecomendaciones } from '../js/incidentes.js';
+
 // Configurador (core): eliges una pieza por categoría y el servidor responde con el
 // total, la compatibilidad, el consumo, el rendimiento y los comentarios de otros usuarios.
 //   1. Filas de categorías (con la pieza recomendada)   2. Resumen lateral
 //   3. Selector de piezas (modal)   4. Guardar (revisa los comentarios antes)   5. Eventos
-import { montar, usuario } from '../js/layout.js';
-import { actualizar as actualizarApi, api, consulta, enviar, irAIngresar } from '../js/api.js';
-import { icono } from '../js/iconos.js';
-import { $, aviso, confirmar, dinero, esc, imagen, modal, param, retrasar } from '../js/util.js';
-import { guardarPc, idsPc, leerPc, ponerEnPc, quitarDePc } from '../js/estado.js';
-import { chips } from '../js/tarjetas.js';
-import { estadoCompatibilidad, listaReglas } from '../js/compatibilidad.js';
-import { armadoEnEdicion, terminarEdicion } from '../js/edicion.js';
-import { htmlRecomendaciones } from '../js/incidentes.js';
-
 montar('armar');
 
 let categorias = [];

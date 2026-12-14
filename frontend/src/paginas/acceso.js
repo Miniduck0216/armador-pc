@@ -1,7 +1,6 @@
-// Lógica compartida por ingresar y registro
-import { icono } from '../js/iconos.js';
-import { $, param } from '../js/util.js';
+import { $, icono, param } from '../js/util.js';
 
+// Lógica compartida por ingresar y registro
 const BENEFICIOS = [
   'Guarda tus armados y mira si su precio subió o bajó',
   'Alertas cuando un componente baja al precio que quieres',
