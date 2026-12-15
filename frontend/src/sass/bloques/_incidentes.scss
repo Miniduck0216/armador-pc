@@ -41,6 +41,18 @@
     @extend %etiqueta-campo;
   }
 
+  // Filtro por palabra de la ficha: campo de búsqueda y casilla en una fila
+  &__filtro {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  &__palabra {
+    flex: 1 1 260px;
+  }
+
   // Lo que contó cada usuario
   &__reportes {
     @extend %lista-limpia;

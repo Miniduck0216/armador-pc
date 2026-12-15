@@ -134,8 +134,8 @@ export class IncidentesService {
     return (await this.repo.find({ where: { componente: { id: In(ids) }, resuelto: false }, order: { fecha: 'DESC' } })).map((i) => this.vista(i));
   }
 
-  // Lo que se muestra de un incidente (sin datos de la cuenta)
-  private vista(i: Incidente) {
+  // Lo que se muestra de un incidente (sin datos de la cuenta). También la usa ReportesPorPalabraService
+  vista(i: Incidente) {
     const pieza = (c: Componente | null) => (c ? { id: c.id, nombre: c.nombre, marca: c.marca, categoria: c.categoria?.nombre } : null);
     return {
       id: i.id,

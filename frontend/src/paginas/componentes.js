@@ -1,6 +1,7 @@
 import { montar } from '../js/layout.js';
 import { $, api, cargando, consulta, errorEn, esc, icono, retrasar } from '../js/util.js';
 import { activarTarjetas, mosaicoCategoria, tarjetaProducto } from '../js/tarjetas.js';
+import { comentarioEncontrado } from '../js/incidentes.js';
 
 montar('componentes');
 
@@ -17,6 +18,8 @@ const filtros = {
   pagina: Number(url.get('pagina') ?? 1),
 };
 let categorias = [];
+// Cada búsqueda toma un turno: si llega la respuesta de una búsqueda vieja, se descarta
+let turno = 0;
 
 // Refleja los filtros en la dirección (se puede compartir o volver atrás)
 function sincronizarUrl() {
@@ -65,11 +68,14 @@ function casillas(el, valores, seleccion, clave) {
 async function cargar() {
   sincronizarUrl();
   pintarCabecera();
+  if ($('#f-comentarios').checked) return buscarComentarios();
+  const t = ++turno;
   const res = $('#resultados');
   res.classList.add('grilla--cargando');
   if (!res.children.length) cargando(res, 8, 340);
   try {
     const datos = await api(`/componentes${consulta({ ...filtros, limite: 24 })}`);
+    if (t !== turno) return;
     $('#conteo').textContent = `${datos.total} ${datos.total === 1 ? 'resultado' : 'resultados'}`;
     casillas($('#f-marcas'), datos.facetas.marcas, filtros.marca, 'marca');
     casillas($('#f-gamas'), datos.facetas.gamas, filtros.gama, 'gama');
@@ -90,6 +96,39 @@ async function cargar() {
   } finally {
     res.classList.remove('grilla--cargando');
   }
+}
+
+// Casilla "Buscar en comentarios": el texto de "Buscar" se busca en lo que contaron los usuarios
+async function buscarComentarios() {
+  const t = ++turno;
+  const lista = $('#comentarios');
+  const palabra = filtros.buscar;
+  if (palabra.length < 2) {
+    $('#conteo').textContent = 'Comentarios';
+    lista.innerHTML = '<div class="aviso aviso--info">Escribe al menos 2 letras para buscar en los comentarios.</div>';
+    return;
+  }
+  cargando(lista, 3, 90);
+  try {
+    const encontrados = await api(`/incidentes/buscar${consulta({ palabra, enComentarios: true })}`);
+    if (t !== turno) return;
+    $('#conteo').textContent = `${encontrados.length} ${encontrados.length === 1 ? 'comentario' : 'comentarios'}`;
+    lista.innerHTML = encontrados.length
+      ? `<ul class="incidentes__reportes">${encontrados.map((i) => comentarioEncontrado(i, palabra)).join('')}</ul>`
+      : `<div class="vacio">Ningún comentario contiene «${esc(palabra)}»</div>`;
+  } catch (e) {
+    if (t === turno) errorEn(lista, e);
+  }
+}
+
+// Mientras se busca en comentarios se ocultan la grilla, la paginación y los filtros del catálogo
+function modoComentarios(activo) {
+  ['#resultados', '#paginacion', '#ordenar'].forEach((s) => ($(s).hidden = activo));
+  [$('#f-gamas').closest('.caja'), $('#f-marcas').closest('.caja')].forEach((el) => (el.hidden = activo));
+  ['#f-min', '#f-max', '#f-stock'].forEach((s) => ($(s).disabled = activo));
+  $('#comentarios').hidden = !activo;
+  if (!activo) $('#comentarios').innerHTML = '';
+  $('#f-buscar').placeholder = activo ? 'Palabra del comentario' : 'Modelo o marca';
 }
 
 function limpiar() {
@@ -113,6 +152,12 @@ const alEscribir = retrasar(() => {
   cargar();
 }, 350);
 ['#f-buscar', '#f-min', '#f-max'].forEach((s) => $(s).addEventListener('input', alEscribir));
+$('#f-comentarios').addEventListener('change', (e) => {
+  modoComentarios(e.target.checked);
+  filtros.buscar = $('#f-buscar').value.trim();
+  filtros.pagina = 1;
+  cargar();
+});
 $('#f-stock').addEventListener('change', (e) => {
   filtros.enStock = e.target.checked;
   filtros.pagina = 1;

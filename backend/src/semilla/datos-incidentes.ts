@@ -16,11 +16,11 @@ export const REPORTEROS = [
 export const PLANTILLAS: Record<string, [string, string, string][]> = {
   CPU: [
     ['PLACA', 'inestabilidad', 'Con la {otro} no arrancaba hasta que actualicé la BIOS.'],
-    ['REFRIG', 'sobrecalentamiento', 'Con el {otro} llegaba a temperaturas muy altas jugando.'],
+    ['REFRIG', 'sobrecalentamiento', 'Con el {otro} llegaba a un nivel crítico de temperatura jugando.'],
   ],
   PLACA: [
     ['RAM', 'rendimiento', 'No reconocía la {otro} a su velocidad completa; tuve que activar el perfil a mano.'],
-    ['CPU', 'inestabilidad', 'Con el {otro} se reiniciaba al cargar juegos pesados.'],
+    ['CPU', 'inestabilidad', 'Con el {otro} se reiniciaba al cargar juegos pesados; un problema crítico.'],
   ],
   REFRIG: [
     ['CAJA', 'ruido', 'En la {otro} quedaba muy justo y vibraba contra el panel.'],
@@ -30,7 +30,7 @@ export const PLANTILLAS: Record<string, [string, string, string][]> = {
     ['PLACA', 'inestabilidad', 'En la {otro} daba pantallazos azules con el perfil de velocidad activado.'],
   ],
   GPU: [
-    ['FUENTE', 'falla', 'Con la fuente {otro} el equipo se apagaba en juegos exigentes.'],
+    ['FUENTE', 'falla', 'Fallo crítico: con la fuente {otro} el equipo se apagaba en juegos exigentes.'],
     ['CAJA', 'sobrecalentamiento', 'En la {otro} se calentaba mucho por el poco flujo de aire.'],
   ],
   ALMAC: [
@@ -38,7 +38,7 @@ export const PLANTILLAS: Record<string, [string, string, string][]> = {
   ],
   FUENTE: [
     ['GPU', 'ruido', 'Con la {otro} hacía un zumbido fuerte cuando jugaba.'],
-    ['GPU', 'falla', 'Con la {otro} a máxima carga se apagó dos veces.'],
+    ['GPU', 'falla', 'Error crítico: con la {otro} a máxima carga se apagó dos veces.'],
   ],
   CAJA: [
     ['GPU', 'sobrecalentamiento', 'La {otro} entraba muy justa y tapaba la ventilación.'],

@@ -1,7 +1,7 @@
 import { montar } from '../js/layout.js';
-import { $, api, aviso, dinero, errorEn, esc, icono, imagen, insigniaGama, leerPc, param, ponerEnPc, tabla } from '../js/util.js';
+import { $, api, aviso, cargando, consulta, dinero, errorEn, esc, icono, imagen, insigniaGama, leerPc, param, ponerEnPc, retrasar, tabla } from '../js/util.js';
 import { activarTarjetas, chips, tarjetaProducto } from '../js/tarjetas.js';
-import { bloqueIncidentes, pedirIncidente } from '../js/incidentes.js';
+import { bloqueIncidentes, listaReportes, pedirIncidente } from '../js/incidentes.js';
 
 // Ficha de un componente: precio en cada tienda, especificaciones y comentarios de otros usuarios
 const sesion = montar('componentes');
@@ -52,6 +52,36 @@ const especificaciones = (filas) =>
     .map((f) => `<div class="especificaciones__fila"><dt class="especificaciones__nombre">${esc(f.etiqueta)}</dt><dd class="especificaciones__valor">${esc(f.valor)}</dd></div>`)
     .join('')}</dl>`;
 
+// Filtro por palabra en los comentarios de este componente.
+// Cada búsqueda toma un turno: si llega la respuesta de una búsqueda vieja, se descarta.
+let turno = 0;
+
+function activarFiltroComentarios(incidentes, idActual) {
+  const campo = $('#palabra-comentarios');
+  const casilla = $('#en-comentarios');
+  const lista = $('[data-lista-comentarios]');
+  if (!campo || !casilla || !lista) return;
+  const filtrar = async () => {
+    const t = ++turno;
+    const palabra = campo.value.trim();
+    // Casilla desmarcada o campo vacío: la lista completa, igual que al abrir la ficha
+    if (!casilla.checked || !palabra) return (lista.innerHTML = listaReportes(incidentes, idActual));
+    if (palabra.length < 2) return (lista.innerHTML = '<div class="aviso aviso--info">Escribe al menos 2 letras para buscar en los comentarios.</div>');
+    cargando(lista, 2, 70);
+    try {
+      const encontrados = await api(`/incidentes/buscar${consulta({ palabra, enComentarios: true, componenteId: idActual })}`);
+      if (t !== turno) return;
+      lista.innerHTML = encontrados.length
+        ? `<p class="texto texto--tenue">${encontrados.length} comentario(s) con «${esc(palabra)}»</p>${listaReportes(encontrados, idActual, palabra)}`
+        : `<div class="vacio">Ningún comentario de este componente contiene «${esc(palabra)}»</div>`;
+    } catch (e) {
+      if (t === turno) errorEn(lista, e);
+    }
+  };
+  campo.addEventListener('input', retrasar(filtrar, 350));
+  casilla.addEventListener('change', filtrar);
+}
+
 async function iniciar() {
   if (!id) return (location.href = '/componentes.html');
   try {
@@ -77,6 +107,7 @@ async function iniciar() {
     $('#nav-ficha').innerHTML = secciones.map(([ancla, texto]) => `<a class="ficha-nav__enlace" href="#${ancla}">${texto}</a>`).join('');
     $('#bloques').innerHTML = secciones.map(([ancla, , html]) => `<div class="ficha__bloque" id="${ancla}">${html}</div>`).join('');
     if ($('#similares')) activarTarjetas($('#similares'), d.similares);
+    activarFiltroComentarios(incidentes, p.id);
 
     $('#agregar').addEventListener('click', () => {
       ponerEnPc(d.categoria.codigo, p.id);

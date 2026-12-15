@@ -16,15 +16,55 @@ const nombre = (c) => esc(`${c.marca} ${c.nombre}`);
 
 // Un comentario: quién, qué pasó, con qué otra pieza y qué recomienda.
 // En la ficha de una pieza, "otra" es la pieza del par que no es la que se está viendo.
-export const reporte = (i, idActual = i.componente.id) => {
+// Con una palabra (filtro de la ficha), esa palabra se resalta en la descripción.
+export const reporte = (i, idActual = i.componente.id, palabra = '') => {
   const otra = i.componente.id === idActual ? i.conComponente : i.componente;
   return `
   <li class="incidentes__reporte incidentes__reporte--${esc(i.tipo)} ${i.resuelto ? 'incidentes__reporte--resuelto' : ''}">
     <span class="incidentes__tipo">${esc(i.nombreTipo)}${otra ? ` · con <a href="/producto.html?id=${otra.id}">${nombre(otra)}</a>` : ''}${i.resuelto ? ' · resuelto' : ''}</span>
-    <p class="incidentes__texto">“${esc(i.descripcion)}”</p>
+    <p class="incidentes__texto">“${resaltar(i.descripcion, palabra)}”</p>
     <span class="incidentes__autor">${esc(i.usuario)} · ${fecha(i.fecha)}${i.recomendado ? ` · recomienda cambiar ${esc(i.componente.nombre)} por <a href="/producto.html?id=${i.recomendado.id}">${nombre(i.recomendado)}</a>` : ''}</span>
   </li>`;
 };
+
+// Quita tildes y pasa a minúsculas, igual que el backend al buscar por palabra
+const plano = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+// Marca la palabra dentro del texto sin importar tildes ni mayúsculas ("critico" marca "Crítico").
+// Cada trozo se escapa con esc() y solo después se envuelve en <mark>, así el texto nunca se interpreta como HTML.
+export function resaltar(texto, palabra) {
+  texto = String(texto ?? '');
+  const buscada = plano(String(palabra ?? ''));
+  if (!buscada) return esc(texto);
+  // Texto sin tildes y, por cada carácter suyo, en qué posición del original empieza
+  let normal = '';
+  const origen = [];
+  for (let i = 0; i < texto.length; ) {
+    const letra = String.fromCodePoint(texto.codePointAt(i));
+    const sinTilde = plano(letra);
+    for (let k = 0; k < sinTilde.length; k++) origen.push(i);
+    normal += sinTilde;
+    i += letra.length;
+  }
+  origen.push(texto.length);
+  let html = '';
+  let ultimo = 0;
+  for (let pos = normal.indexOf(buscada); pos !== -1; pos = normal.indexOf(buscada, pos + buscada.length)) {
+    const inicio = origen[pos];
+    const fin = origen[pos + buscada.length];
+    html += `${esc(texto.slice(ultimo, inicio))}<mark class="resaltado">${esc(texto.slice(inicio, fin))}</mark>`;
+    ultimo = fin;
+  }
+  return html + esc(texto.slice(ultimo));
+}
+
+// Comentario encontrado al buscar por palabra: tipo, pieza que falló, con cuál pasó y quién lo contó
+export const comentarioEncontrado = (i, palabra) => `
+  <li class="incidentes__reporte incidentes__reporte--${esc(i.tipo)} ${i.resuelto ? 'incidentes__reporte--resuelto' : ''}">
+    <span class="incidentes__tipo">${esc(i.nombreTipo)} · <a href="/producto.html?id=${Number(i.componente.id)}">${nombre(i.componente)}</a>${i.conComponente ? ` con <a href="/producto.html?id=${Number(i.conComponente.id)}">${nombre(i.conComponente)}</a>` : ''}</span>
+    <p class="incidentes__texto">“${resaltar(i.descripcion, palabra)}”</p>
+    <span class="incidentes__autor">${esc(i.usuario)} · ${fecha(i.fecha)} · ${i.resuelto ? 'Resuelto' : 'Sin resolver'}</span>
+  </li>`;
 
 // Choque: el comentario de otro usuario sobre dos piezas que tienes juntas
 export const choque = (c) => `
@@ -34,14 +74,25 @@ export const choque = (c) => `
     <span class="incidentes__autor">${esc(c.usuario)}</span>
   </li>`;
 
-// Lista de reportes de un componente (ficha del producto)
+// Lista de comentarios de la ficha; con palabra, la resalta en cada uno
+export const listaReportes = (lista, idActual, palabra = '') =>
+  `<ul class="incidentes__reportes">${lista.map((i) => reporte(i, idActual, palabra)).join('')}</ul>`;
+
+// Lista de reportes de un componente (ficha del producto).
+// Si hay comentarios, encima de la lista va el filtro por palabra y la lista queda en [data-lista-comentarios] para reemplazarla.
 export function bloqueIncidentes(lista, idActual) {
   const abiertos = lista.filter((i) => !i.resuelto).length;
   const resumen = lista.length
     ? `<div class="aviso ${abiertos ? 'aviso--alerta' : 'aviso--exito'}">${abiertos ? `${abiertos} usuario(s) comentaron problemas al usar este componente con otra pieza.` : 'Los problemas comentados ya están resueltos.'}</div>`
     : '<p class="texto texto--tenue">Nadie ha comentado problemas con este componente.</p>';
-  return `<div class="incidentes">${resumen}
-    ${lista.length ? `<ul class="incidentes__reportes">${lista.map((i) => reporte(i, idActual)).join('')}</ul>` : ''}
+  const filtro = lista.length
+    ? `<div class="incidentes__filtro">
+        <label class="formulario__campo incidentes__palabra"><input type="search" id="palabra-comentarios" placeholder="Buscar en los comentarios, p. ej. crítico" aria-label="Palabra a buscar en los comentarios" maxlength="50"></label>
+        <label class="formulario__casilla"><input type="checkbox" id="en-comentarios"> Buscar en comentarios</label>
+      </div>`
+    : '';
+  return `<div class="incidentes">${resumen}${filtro}
+    ${lista.length ? `<div class="pila pila--chica" data-lista-comentarios>${listaReportes(lista, idActual)}</div>` : ''}
     <p><button class="boton boton--secundario" id="reportar-incidente">${icono('alerta', 16)} Comentar un problema</button></p></div>`;
 }
 

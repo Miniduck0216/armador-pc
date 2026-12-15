@@ -4,6 +4,7 @@ import { UsuariosModule } from './usuarios/usuarios.module';
 import { CatalogoModule } from './catalogo/catalogo.module';
 import { ConfiguradorModule } from './configurador/configurador.module';
 import { IncidentesModule } from './incidentes/incidentes.module';
+import { ReportesPorPalabraModule } from './reportesPorPalabra/reportesPorPalabra.module';
 import { ArmadosModule } from './armados/armados.module';
 import { SemillaModule } from './semilla/semilla.module';
 import { UsuarioActualMiddleware } from './usuarios/sesion';
@@ -22,6 +23,7 @@ import { AdminController } from './admin/admin.controller';
     CatalogoModule, // categorías, componentes y ofertas
     ConfiguradorModule, // core: reglas de compatibilidad y recomendaciones
     IncidentesModule, // comentarios entre dos piezas
+    ReportesPorPalabraModule, // búsqueda de comentarios por palabra
     ArmadosModule, // armados guardados
     SemillaModule, // datos de prueba al arrancar
   ],

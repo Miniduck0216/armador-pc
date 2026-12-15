@@ -1,0 +1,13 @@
+@use '../variables' as *;
+@use '../mixins' as *;
+
+// ---------- Bloque: resaltado (palabra encontrada dentro de un texto) ----------
+// <mark class="resaltado">crítico</mark>. Lo usa la búsqueda en comentarios del catálogo.
+
+.resaltado {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: $color-amarillo;
+  color: $color-texto;
+  font-weight: 600;
+}

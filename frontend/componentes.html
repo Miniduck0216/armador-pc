@@ -28,6 +28,7 @@
       <aside class="biblioteca__filtros" id="filtros">
         <div class="caja caja--compacta formulario">
           <label class="formulario__campo"><span class="formulario__etiqueta">Buscar</span><input id="f-buscar" type="search" placeholder="Modelo o marca"></label>
+          <label class="formulario__casilla"><input type="checkbox" id="f-comentarios"> Buscar en comentarios</label>
           <div class="formulario__campo"><span class="formulario__etiqueta">Precio</span>
             <div class="formulario__dos">
               <label class="formulario__precio">$<input class="formulario__entrada-precio" id="f-min" type="number" min="0" placeholder="Mín"></label>
@@ -44,7 +45,7 @@
         <div class="aviso aviso--info biblioteca__consejo" id="que-mirar" hidden></div>
         <div class="biblioteca__barra">
           <div class="fila"><button class="boton boton--secundario boton--pequeno biblioteca__ver-filtros" id="ver-filtros" type="button">Filtros</button><b id="conteo">Cargando…</b></div>
-          <label class="fila texto texto--pequeno texto--tenue">Ordenar por
+          <label class="fila texto texto--pequeno texto--tenue" id="ordenar">Ordenar por
             <select class="formulario__corto" id="f-orden">
               <option value="relevancia">Relevancia</option>
               <option value="precio_asc">Precio: menor a mayor</option>
@@ -56,6 +57,7 @@
         </div>
         <div class="grilla grilla--auto" id="resultados"></div>
         <div class="paginacion" id="paginacion"></div>
+        <div class="incidentes" id="comentarios" hidden></div>
       </div>
     </div>
   </section>
